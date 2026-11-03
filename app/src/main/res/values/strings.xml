@@ -5,7 +5,7 @@
   -->
 
 <resources>
-	<string name="app_name" translatable="false">Navic</string>
+	<string name="app_name" translatable="false">Navic Wave</string>
 
 	<string name="title_library">Library</string>
 	<string name="title_starred">Starred</string>
@@ -120,6 +120,37 @@
 	<string name="option_accent_colour">Palette accent</string>
 	<string name="option_now_playing_song_info">Show technical song info</string>
 	<string name="option_now_playing_slider_style">Slider style</string>
+	<string name="option_now_playing_slider_style_wave">Wave</string>
+	<string name="title_for_you">For You</string>
+	<string name="title_all_songs">All songs</string>
+	<string name="title_edit_playlist">Edit playlist</string>
+	<string name="playlist_recently_added">Recently added</string>
+	<string name="playlist_most_played">Most played</string>
+	<string name="info_playlist_photo">Playlist photo</string>
+	<string name="info_selected_count">%1$d selected</string>
+	<string name="action_change_photo">Change photo</string>
+	<string name="action_star_selected">Star selected songs</string>
+	<string name="action_clear_selection">Clear selection</string>
+	<string name="action_more_options">More options</string>
+	<string name="notice_playlist_update_failed">Could not update the playlist. You can only edit playlists you own.</string>
+	<string name="title_listenbrainz">ListenBrainz</string>
+	<string name="subtitle_listenbrainz">Scrobbling and recommendations</string>
+	<string name="for_you_in_library">In your library</string>
+	<string name="for_you_discover">Discover</string>
+	<string name="for_you_not_linked">Link your ListenBrainz account to get recommendations.</string>
+	<string name="for_you_empty">ListenBrainz has no recommendations for you yet. They appear once it has enough listening history.</string>
+	<string name="for_you_failed">Could not load recommendations. Check your connection.</string>
+	<string name="listenbrainz_intro">Paste your user token from the ListenBrainz settings page.</string>
+	<string name="listenbrainz_token">User token</string>
+	<string name="listenbrainz_invalid_token">ListenBrainz rejected that token.</string>
+	<string name="listenbrainz_network_error">Could not reach ListenBrainz. Check your connection.</string>
+	<string name="listenbrainz_linked_as">Linked as %1$s</string>
+	<string name="listenbrainz_scrobbling_on">Your server is scrobbling to this account.</string>
+	<string name="listenbrainz_scrobbling_off">Your server could not be linked, so plays are not being scrobbled. Turn on ListenBrainz in the personal settings of Navidrome.</string>
+	<string name="listenbrainz_scrobbling_unknown">Could not check whether your server is scrobbling.</string>
+	<string name="action_retry">Try again</string>
+	<string name="action_link_account">Link account</string>
+	<string name="action_unlink_account">Unlink account</string>
 	<string name="option_now_playing_slider_style_flat">Flat</string>
 	<string name="option_now_playing_slider_style_squiggly">Squiggly</string>
 	<string name="option_now_playing_slider_style_slim">Slim</string>

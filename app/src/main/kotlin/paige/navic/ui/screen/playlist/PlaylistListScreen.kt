@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,17 +38,21 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.di.LocalNavStack
 import paige.navic.R.string.info_no_playlists_short
 import paige.navic.di.LocalBottomBarScrollManager
 import paige.navic.di.LocalSizeClass
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSongCollection
+import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
 import paige.navic.domain.model.settings.ListViewMode
@@ -64,10 +72,12 @@ import paige.navic.ui.core.UiState
 import paige.navic.ui.icons.Icons
 import paige.navic.ui.icons.outlined.Add
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
+import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.component.PlaylistListScreenGridItem
 import paige.navic.ui.screen.playlist.component.PlaylistListScreenListItem
 import paige.navic.ui.screen.playlist.component.PlaylistListScreenSortButton
 import paige.navic.ui.screen.playlist.dialog.PlaylistCreateDialog
+import paige.navic.ui.screen.playlist.dialog.PlaylistEditDialog
 import paige.navic.ui.screen.playlist.viewmodel.PlaylistListViewModel
 import paige.navic.ui.util.withoutTop
 import paige.navic.ui.viewmodel.RootViewModel
@@ -97,6 +107,7 @@ fun PlaylistListScreen(
 
 	var shareId by remember { mutableStateOf<String?>(null) }
 	var deletionId by remember { mutableStateOf<String?>(null) }
+	var playlistToEdit by remember { mutableStateOf<DomainPlaylist?>(null) }
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
 	var createDialogShown by rememberSaveable { mutableStateOf(false) }
@@ -196,6 +207,9 @@ fun PlaylistListScreen(
 				},
 				selectedViewMode = selectedViewMode
 			) {
+				item(span = { GridItemSpan(maxLineSpan) }) {
+					BuiltInPlaylists()
+				}
 				if (itemCount > 0 && lazyPagingItems != null) {
 					items(itemCount) { index ->
 						val playlist = lazyPagingItems[index] ?: return@items
@@ -218,6 +232,7 @@ fun PlaylistListScreen(
 								onSetDeletionId = {
 									deletionId = it
 								},
+								onEdit = { playlistToEdit = playlist },
 								onPlayNext = {
 									if (state.data?.selected != null) player.playNext(
 										state.data?.selected as DomainSongCollection
@@ -246,6 +261,7 @@ fun PlaylistListScreen(
 								onSetDeletionId = {
 									deletionId = it
 								},
+								onEdit = { playlistToEdit = playlist },
 								onPlayNext = {
 									if (state.data?.selected != null) player.playNext(
 										state.data?.selected as DomainSongCollection
@@ -288,10 +304,41 @@ fun PlaylistListScreen(
 		onRefresh = { viewModel.refreshPlaylists(true) }
 	)
 
+	playlistToEdit?.let { playlist ->
+		PlaylistEditDialog(
+			playlist = playlist,
+			onDismissRequest = { playlistToEdit = null },
+			onSaved = { viewModel.refreshPlaylists(true) }
+		)
+	}
+
 	if (createDialogShown) {
 		PlaylistCreateDialog(
 			onDismissRequest = { createDialogShown = false },
 			onRefresh = { viewModel.refreshPlaylists(true) }
 		)
+	}
+}
+
+/** Spotify-style lists built from the library, shown above the server's own playlists. */
+@Composable
+private fun BuiltInPlaylists() {
+	val backStack = LocalNavStack.current
+	Row(
+		modifier = Modifier
+			.horizontalScroll(rememberScrollState())
+			.padding(horizontal = 16.dp, vertical = 4.dp),
+		horizontalArrangement = Arrangement.spacedBy(8.dp)
+	) {
+		listOf(
+			R.string.option_sort_starred to Screen.Starred(),
+			R.string.title_all_songs to Screen.SongList(nested = true),
+			R.string.playlist_recently_added to Screen.SongList(true, DomainSongListType.Newest),
+			R.string.playlist_most_played to Screen.SongList(true, DomainSongListType.FrequentlyPlayed)
+		).forEach { (label, destination) ->
+			FilledTonalButton(onClick = dropUnlessResumed { backStack.add(destination) }) {
+				Text(stringResource(label))
+			}
+		}
 	}
 }

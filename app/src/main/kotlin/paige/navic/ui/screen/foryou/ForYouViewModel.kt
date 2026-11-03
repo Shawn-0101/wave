@@ -1,0 +1,59 @@
+/*
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package paige.navic.ui.screen.foryou
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import paige.navic.domain.repository.ListenBrainzRepository
+import paige.navic.domain.repository.Recommendations
+import paige.navic.util.Logger
+
+sealed interface ForYouState {
+	data object Loading : ForYouState
+	data object NotLinked : ForYouState
+	data object Empty : ForYouState
+	data object Failed : ForYouState
+	data class Ready(val recommendations: Recommendations) : ForYouState
+}
+
+class ForYouViewModel(
+	private val repository: ListenBrainzRepository
+) : ViewModel() {
+	private val _state = MutableStateFlow<ForYouState>(ForYouState.Loading)
+	val state: StateFlow<ForYouState> = _state.asStateFlow()
+
+	init {
+		load()
+	}
+
+	fun load() {
+		if (repository.user.isEmpty()) {
+			_state.value = ForYouState.NotLinked
+			return
+		}
+		_state.value = ForYouState.Loading
+		viewModelScope.launch {
+			_state.value = try {
+				val result = repository.recommendations()
+				if (result.library.isEmpty() && result.discover.isEmpty()) {
+					ForYouState.Empty
+				} else {
+					ForYouState.Ready(result)
+				}
+			} catch (e: Exception) {
+				if (e is CancellationException) throw e
+				Logger.e("ForYouViewModel", "Failed to load recommendations", e)
+				ForYouState.Failed
+			}
+		}
+	}
+}

@@ -42,6 +42,7 @@ import paige.navic.ui.screen.share.viewmodel.ShareListViewModel
 import paige.navic.ui.screen.song.viewmodel.SongDetailViewModel
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
 import paige.navic.ui.screen.stats.viewmodel.StatisticsViewModel
+import paige.navic.ui.screen.foryou.ForYouViewModel
 import paige.navic.ui.viewmodel.RootViewModel
 import paige.navic.util.network.NavicDnsResolver
 
@@ -163,6 +164,7 @@ val viewModelModule = module {
 	}
 	viewModelOf(::SongDetailViewModel)
 	viewModelOf(::SettingsDataStorageViewModel)
+	viewModelOf(::ForYouViewModel)
 	viewModelOf(::ChangelogViewModel)
 	viewModel { params ->
 		NowPlayingViewModel(

@@ -44,7 +44,8 @@ fun PlaylistListScreenListItem(
 	onSelect: () -> Unit,
 	onDeselect: () -> Unit,
 	onSetShareId: (String) -> Unit,
-	onSetDeletionId: (String) -> Unit
+	onSetDeletionId: (String) -> Unit,
+	onEdit: (() -> Unit)? = null
 ) {
 	val backStack = LocalNavStack.current
 	val preferenceManager = koinInject<PreferenceManager>()
@@ -92,6 +93,7 @@ fun PlaylistListScreenListItem(
 				collection = playlist,
 				onShare = { onSetShareId(playlist.id) },
 				onDelete = { onSetDeletionId(playlist.id) },
+				onEdit = onEdit,
 				onPlayNext = onPlayNext,
 				onAddToQueue = onAddToQueue,
 				onAddAllToPlaylist = { playlistDialogShown = true }

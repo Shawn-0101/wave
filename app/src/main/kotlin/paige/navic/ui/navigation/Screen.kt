@@ -144,6 +144,10 @@ sealed interface Screen : NavKey {
 		val nested: Boolean = false
 	) : Screen
 
+	@Immutable
+	@Serializable
+	data object ForYou : Screen
+
 	// settings
 	@Immutable
 	@Serializable
@@ -222,5 +226,9 @@ sealed interface Screen : NavKey {
 		@Immutable
 		@Serializable
 		data object Equalizer : Settings
+
+		@Immutable
+		@Serializable
+		data object ListenBrainz : Settings
 	}
 }

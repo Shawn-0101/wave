@@ -116,6 +116,15 @@ fun SettingsPlaybackScreen() {
 					)
 				}
 
+				SettingsGroup {
+					SettingsNavItem(
+						onClick = dropUnlessResumed { backStack.add(Screen.Settings.ListenBrainz) },
+						content = { Text(stringResource(R.string.title_listenbrainz)) },
+						supportingContent = { Text(stringResource(R.string.subtitle_listenbrainz)) },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 1)
+					)
+				}
+
 				if (!BuildConfig.FDROID) {
 					SettingsGroup(title = { Text(stringResource(R.string.title_integrations)) }) {
 						val enableDiscordIntegration = preferenceManager.enableDiscordIntegration

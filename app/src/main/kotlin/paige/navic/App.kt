@@ -87,6 +87,8 @@ import paige.navic.ui.component.snackbar.SwipeableSnackBarHost
 import paige.navic.ui.navigation.BottomSheetSceneStrategy
 import paige.navic.ui.navigation.NowPlayingSceneStrategy
 import paige.navic.ui.navigation.Screen
+import paige.navic.ui.screen.foryou.ForYouScreen
+import paige.navic.ui.screen.settings.SettingsListenBrainzScreen
 import paige.navic.ui.screen.album.AlbumListScreen
 import paige.navic.ui.screen.artist.ArtistDetailScreen
 import paige.navic.ui.screen.artist.ArtistListScreen
@@ -413,7 +415,14 @@ private fun entryProvider(
 			StatisticsScreen(key.nested)
 		}
 
+		entry<Screen.ForYou> {
+			ForYouScreen()
+		}
+
 		// settings
+		entry<Screen.Settings.ListenBrainz>(metadata = detailPane("settings")) {
+			SettingsListenBrainzScreen()
+		}
 		entry<Screen.Settings.Root>(metadata = listPane("settings")) {
 			SettingsScreen()
 		}

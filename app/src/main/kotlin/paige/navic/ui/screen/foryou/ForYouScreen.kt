@@ -1,0 +1,154 @@
+/*
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package paige.navic.ui.screen.foryou
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import paige.navic.R
+import paige.navic.di.LocalNavStack
+import paige.navic.domain.repository.Recommendations
+import paige.navic.playback.MediaPlayer
+import paige.navic.ui.component.common.CoverArt
+import paige.navic.ui.component.layout.NestedTopBar
+import paige.navic.ui.component.layout.NestedTopBarDefaults
+import paige.navic.ui.navigation.Screen
+
+@Composable
+fun ForYouScreen() {
+	val viewModel = koinViewModel<ForYouViewModel>()
+	val state by viewModel.state.collectAsStateWithLifecycle()
+	val backStack = LocalNavStack.current
+
+	Scaffold(
+		topBar = {
+			NestedTopBar(
+				title = { Text(stringResource(R.string.title_for_you)) },
+				navigationAction = { NestedTopBarDefaults.NavigationAction() }
+			)
+		}
+	) { innerPadding ->
+		Box(
+			modifier = Modifier
+				.padding(innerPadding)
+				.fillMaxSize()
+		) {
+			when (val current = state) {
+				ForYouState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+				ForYouState.NotLinked -> Message(
+					text = stringResource(R.string.for_you_not_linked),
+					action = stringResource(R.string.title_listenbrainz),
+					onAction = { backStack.add(Screen.Settings.ListenBrainz) }
+				)
+				ForYouState.Empty -> Message(
+					text = stringResource(R.string.for_you_empty),
+					action = stringResource(R.string.action_retry),
+					onAction = viewModel::load
+				)
+				ForYouState.Failed -> Message(
+					text = stringResource(R.string.for_you_failed),
+					action = stringResource(R.string.action_retry),
+					onAction = viewModel::load
+				)
+				is ForYouState.Ready -> Content(current.recommendations)
+			}
+		}
+	}
+}
+
+@Composable
+private fun Content(recommendations: Recommendations) {
+	val player = koinInject<MediaPlayer>()
+	val uriHandler = LocalUriHandler.current
+
+	LazyColumn {
+		if (recommendations.library.isNotEmpty()) {
+			item { SectionTitle(stringResource(R.string.for_you_in_library)) }
+			itemsIndexed(recommendations.library, key = { _, song -> song.id }) { index, song ->
+				ListItem(
+					modifier = Modifier.clickable {
+						player.playNow(recommendations.library, index)
+					},
+					headlineContent = { Text(song.title) },
+					supportingContent = { Text(song.artistName.orEmpty()) },
+					leadingContent = {
+						CoverArt(
+							modifier = Modifier.size(48.dp),
+							coverArtId = song.coverArtId
+						)
+					}
+				)
+			}
+		}
+		if (recommendations.discover.isNotEmpty()) {
+			item { SectionTitle(stringResource(R.string.for_you_discover)) }
+			items(recommendations.discover) { track ->
+				val url = track.musicBrainzUrl
+				ListItem(
+					modifier = if (url != null) {
+						Modifier.clickable { uriHandler.openUri(url) }
+					} else {
+						Modifier
+					},
+					headlineContent = { Text(track.title) },
+					supportingContent = { Text(track.artist) }
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+	Text(
+		text = text,
+		style = MaterialTheme.typography.titleMedium,
+		modifier = Modifier
+			.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+			.semantics { heading() }
+	)
+}
+
+@Composable
+private fun Message(text: String, action: String, onAction: () -> Unit) {
+	Column(
+		modifier = Modifier
+			.fillMaxSize()
+			.padding(32.dp),
+		horizontalAlignment = Alignment.CenterHorizontally,
+		verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+	) {
+		Text(text, textAlign = TextAlign.Center)
+		Button(onClick = onAction) { Text(action) }
+	}
+}

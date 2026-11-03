@@ -1,0 +1,62 @@
+package paige.navic.domain.repository
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ListenBrainzParsingTest {
+	private val first = "55f2a01f-3974-46ca-8461-a8a84886eba4"
+	private val newer = "d3eeb472-8e95-4da6-86c9-636128c621db"
+	private val recording = "d1d936eb-fef3-4d19-8b73-419b978ede6a"
+
+	private fun playlist(id: String, date: String, source: String) = """
+		{"playlist":{"identifier":"https://listenbrainz.org/playlist/$id","date":"$date",
+		"extension":{"https://musicbrainz.org/doc/jspf#playlist":{"additional_metadata":
+		{"algorithm_metadata":{"source_patch":"$source"}}}}}}
+	"""
+
+	@Test
+	fun picksNewestPlaylistPerSourceAndIgnoresOthers() {
+		val body = """{"playlists":[
+			${playlist(first, "2026-08-01", "weekly-exploration")},
+			${playlist(newer, "2026-09-01", "weekly-exploration")},
+			${playlist(recording, "2026-10-01", "top-discoveries-of-2025")}
+		]}"""
+		assertEquals(listOf(newer), parseRecommendationPlaylistIds(body))
+	}
+
+	@Test
+	fun emptyResponseHasNoPlaylists() {
+		assertEquals(emptyList(), parseRecommendationPlaylistIds("""{"playlists":[]}"""))
+	}
+
+	@Test
+	fun readsTracksAndSkipsIncompleteOnes() {
+		val body = """{"playlist":{"track":[
+			{"title":"Oh, Lover","creator":"Röyksopp feat. Susanne Sundfør","album":"Profound Mysteries II",
+			"identifier":["https://musicbrainz.org/recording/$recording"]},
+			{"title":"No artist"}
+		]}}"""
+		val tracks = parsePlaylistTracks(body)
+		assertEquals(1, tracks.size)
+		assertEquals(recording, tracks.single().recordingMbid)
+		assertEquals("https://musicbrainz.org/recording/$recording", tracks.single().musicBrainzUrl)
+	}
+
+	@Test
+	fun matchingToleratesTagDifferences() {
+		val track = RecommendedTrack("Battlecry (feat. Shing02)", "Nujabes feat. Shing02", null, null)
+		assertTrue(isSameTrack("battlecry", "Nujabes", track))
+		assertTrue(isSameTrack("Battlecry", "Nujabes, Shing02", RecommendedTrack("Battlecry", "Nujabes", null, null)))
+		assertTrue(isSameTrack("Café del Mar", "Energy 52", RecommendedTrack("Cafe Del Mar", "Energy 52", null, null)))
+	}
+
+	@Test
+	fun matchingRejectsDifferentSongs() {
+		val track = RecommendedTrack("Battlecry", "Nujabes", null, null)
+		assertFalse(isSameTrack("Aruarian Dance", "Nujabes", track))
+		assertFalse(isSameTrack("Battlecry", "Someone Else", track))
+		assertFalse(isSameTrack("Battlecry", null, track))
+	}
+}

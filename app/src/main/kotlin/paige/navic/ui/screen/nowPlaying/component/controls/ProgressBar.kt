@@ -27,6 +27,9 @@ import paige.navic.playback.MediaPlayer
 import paige.navic.ui.component.common.SlimSlider
 import paige.navic.ui.component.common.SpermSlider
 import paige.navic.ui.component.common.SpermSliderDefaults
+import paige.navic.ui.component.common.WaveSlider
+import paige.navic.ui.util.rememberAlbumAccentForCurrentSong
+import paige.navic.ui.util.rememberColorSchemeForCurrentSong
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +49,20 @@ fun NowPlayingProgressBar() {
 	}
 
 	when (preferenceManager.nowPlayingSliderStyle) {
+		NowPlayingSliderStyle.Wave -> {
+			val colorScheme = rememberColorSchemeForCurrentSong(forceDark = false)
+			val albumAccent = rememberAlbumAccentForCurrentSong()
+			WaveSlider(
+				state = sliderState,
+				onValueChange = onValueChange,
+				modifier = Modifier.padding(horizontal = 16.dp),
+				enabled = enabled,
+				playing = !playerState.isPaused,
+				color = albumAccent?.color ?: colorScheme.primary,
+				accentColor = albumAccent?.accent ?: colorScheme.tertiary
+			)
+		}
+
 		NowPlayingSliderStyle.Flat -> {
 			Slider(
 				state = sliderState,

@@ -1,0 +1,134 @@
+/*
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package paige.navic.ui.screen.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import paige.navic.R
+import paige.navic.domain.repository.ListenBrainzRepository
+import paige.navic.ui.component.layout.NestedTopBar
+import paige.navic.ui.component.layout.NestedTopBarDefaults
+import paige.navic.util.Logger
+
+@Composable
+fun SettingsListenBrainzScreen() {
+	val repository = koinInject<ListenBrainzRepository>()
+	val scope = rememberCoroutineScope()
+	var user by remember { mutableStateOf(repository.user) }
+	var serverLinked by remember { mutableStateOf<Boolean?>(null) }
+	var token by remember { mutableStateOf("") }
+	var busy by remember { mutableStateOf(false) }
+	var error by remember { mutableStateOf<Int?>(null) }
+
+	LaunchedEffect(user) {
+		if (user.isNotEmpty()) serverLinked = repository.isServerLinked()
+	}
+
+	Scaffold(
+		topBar = {
+			NestedTopBar(
+				title = { Text(stringResource(R.string.title_listenbrainz)) },
+				navigationAction = { NestedTopBarDefaults.NavigationAction() }
+			)
+		}
+	) { innerPadding ->
+		Column(
+			modifier = Modifier
+				.padding(innerPadding)
+				.verticalScroll(rememberScrollState())
+				.padding(16.dp),
+			verticalArrangement = Arrangement.spacedBy(16.dp)
+		) {
+			if (user.isEmpty()) {
+				Text(stringResource(R.string.listenbrainz_intro))
+				OutlinedTextField(
+					value = token,
+					onValueChange = { token = it.trim() },
+					modifier = Modifier.fillMaxWidth(),
+					label = { Text(stringResource(R.string.listenbrainz_token)) },
+					singleLine = true,
+					visualTransformation = PasswordVisualTransformation(),
+					keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+				)
+				Button(
+					enabled = token.isNotEmpty() && !busy,
+					onClick = {
+						busy = true
+						error = null
+						scope.launch {
+							try {
+								val link = repository.link(token)
+								if (link == null) {
+									error = R.string.listenbrainz_invalid_token
+								} else {
+									token = ""
+									serverLinked = link.scrobbling
+									user = link.user
+								}
+							} catch (e: Exception) {
+								if (e is CancellationException) throw e
+								Logger.e("ListenBrainz", "Failed to link account", e)
+								error = R.string.listenbrainz_network_error
+							} finally {
+								busy = false
+							}
+						}
+					}
+				) {
+					Text(stringResource(R.string.action_link_account))
+				}
+			} else {
+				Text(stringResource(R.string.listenbrainz_linked_as, user))
+				when (serverLinked) {
+					true -> Text(stringResource(R.string.listenbrainz_scrobbling_on))
+					false -> Text(stringResource(R.string.listenbrainz_scrobbling_off))
+					null -> Text(stringResource(R.string.listenbrainz_scrobbling_unknown))
+				}
+				OutlinedButton(
+					enabled = !busy,
+					onClick = {
+						busy = true
+						scope.launch {
+							repository.unlink()
+							user = ""
+							serverLinked = null
+							busy = false
+						}
+					}
+				) {
+					Text(stringResource(R.string.action_unlink_account))
+				}
+			}
+			error?.let { Text(stringResource(it)) }
+		}
+	}
+}

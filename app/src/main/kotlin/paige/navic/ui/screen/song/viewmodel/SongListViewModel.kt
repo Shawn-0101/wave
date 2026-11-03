@@ -68,6 +68,13 @@ class SongListViewModel(
 		}
 	}
 
+	fun starSongs(songIds: Collection<String>) {
+		launch {
+			songIds.forEach { repository.starSong(it) }
+			refreshSongs(false)
+		}
+	}
+
 	fun rateSelectedSong(rating: Int) {
 		launch {
 			val selection = selected ?: return@launch

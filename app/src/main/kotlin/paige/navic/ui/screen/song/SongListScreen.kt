@@ -6,6 +6,19 @@
 
 package paige.navic.ui.screen.song
 
+import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
+import paige.navic.ui.icons.outlined.Star
+import paige.navic.ui.icons.outlined.PlaylistAdd
+import paige.navic.ui.icons.outlined.MoreVert
+import paige.navic.ui.icons.outlined.Close
+import paige.navic.ui.icons.Icons
+import kotlinx.collections.immutable.toPersistentList
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
@@ -96,7 +109,48 @@ fun SongListScreen(
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-	val actions: @Composable RowScope.() -> Unit = {
+	var checkedSongs by remember { mutableStateOf(emptyMap<String, DomainSong>()) }
+	var addToPlaylistShown by remember { mutableStateOf(false) }
+	val selecting = checkedSongs.isNotEmpty()
+	val toggleChecked: (DomainSong) -> Unit = { song ->
+		checkedSongs = if (song.id in checkedSongs) {
+			checkedSongs - song.id
+		} else {
+			checkedSongs + (song.id to song)
+		}
+	}
+	val checkedTint = MaterialTheme.colorScheme.primary.copy(alpha = .25f)
+
+	BackHandler(enabled = selecting) { checkedSongs = emptyMap() }
+
+	val selectionActions: @Composable RowScope.() -> Unit = {
+		IconButton(
+			onClick = {
+				viewModel.starSongs(checkedSongs.keys.toList())
+				checkedSongs = emptyMap()
+			}
+		) {
+			Icon(Icons.Outlined.Star, stringResource(R.string.action_star_selected))
+		}
+		IconButton(onClick = { addToPlaylistShown = true }) {
+			Icon(Icons.Outlined.PlaylistAdd, stringResource(R.string.action_add_to_playlist))
+		}
+		checkedSongs.values.singleOrNull()?.let { song ->
+			IconButton(
+				onClick = {
+					viewModel.selected = song
+					checkedSongs = emptyMap()
+				}
+			) {
+				Icon(Icons.Outlined.MoreVert, stringResource(R.string.action_more_options))
+			}
+		}
+		IconButton(onClick = { checkedSongs = emptyMap() }) {
+			Icon(Icons.Outlined.Close, stringResource(R.string.action_clear_selection))
+		}
+	}
+
+	val sortActions: @Composable RowScope.() -> Unit = {
 		SongListScreenSortButton(
 			nested = nested,
 			selectedSorting = selectedSorting,
@@ -106,6 +160,13 @@ fun SongListScreen(
 			selectedFilters = selectedFilters,
 			onToggleFilter = { viewModel.toggleFilter(it) }
 		)
+	}
+
+	val actions = if (selecting) selectionActions else sortActions
+	val titleText = if (selecting) {
+		stringResource(R.string.info_selected_count, checkedSongs.size)
+	} else {
+		stringResource(R.string.title_songs)
 	}
 
 	val rootViewModel = koinViewModel<RootViewModel>()
@@ -124,13 +185,13 @@ fun SongListScreen(
 		topBar = {
 			if (!nested) {
 				RootTopBar(
-					title = { Text(stringResource(R.string.title_songs)) },
+					title = { Text(titleText) },
 					scrollBehavior = scrollBehavior,
 					actions = actions
 				)
 			} else {
 				NestedTopBar(
-					title = { Text(stringResource(R.string.title_songs)) },
+					title = { Text(titleText) },
 					actions = actions
 				)
 			}
@@ -175,15 +236,20 @@ fun SongListScreen(
 						val song = lazyPagingItems[index] ?: return@items
 
 						val download = downloadsMap[song.id]
+						val checked = song.id in checkedSongs
 						SongListScreenItem(
-							modifier = Modifier.animateItem(),
+							modifier = Modifier
+								.animateItem()
+								.semantics { selected = checked }
+								.drawWithContent {
+									drawContent()
+									if (checked) drawRect(checkedTint)
+								},
 							song = song,
 							selected = song == state.data?.selected,
 							starred = song.starredAt != null,
 							rating = song.userRating ?: 0,
-							onSelect = {
-								viewModel.selected = song
-							},
+							onSelect = { toggleChecked(song) },
 							onDeselect = {
 								viewModel.clear()
 							},
@@ -208,7 +274,7 @@ fun SongListScreen(
 								}
 							},
 							onClick = {
-								player.playNow(song)
+								if (selecting) toggleChecked(song) else player.playNow(song)
 							},
 							onSetRating = { it: Int -> viewModel.rateSelectedSong(it) },
 							download = download,
@@ -236,6 +302,14 @@ fun SongListScreen(
 				}
 			}
 		}
+	}
+
+	if (addToPlaylistShown) {
+		PlaylistUpdateDialog(
+			songIds = checkedSongs.keys.toPersistentList(),
+			onConfirmed = { checkedSongs = emptyMap() },
+			onDismissRequest = { addToPlaylistShown = false }
+		)
 	}
 
 	ShareDialog(

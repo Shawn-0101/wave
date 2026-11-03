@@ -13,6 +13,7 @@ import paige.navic.domain.repository.ArtistRepository
 import paige.navic.domain.repository.CollectionRepository
 import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.repository.GenreRepository
+import paige.navic.domain.repository.ListenBrainzRepository
 import paige.navic.domain.repository.LyricsRepository
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.PlaylistRepository
@@ -27,6 +28,7 @@ val repositoryModule = module {
 	singleOf(::CollectionRepository)
 	singleOf(::DbRepository)
 	singleOf(::GenreRepository)
+	singleOf(::ListenBrainzRepository)
 	singleOf(::LyricsRepository)
 	singleOf(::PlayerStateRepository)
 	singleOf(::PlaylistRepository)

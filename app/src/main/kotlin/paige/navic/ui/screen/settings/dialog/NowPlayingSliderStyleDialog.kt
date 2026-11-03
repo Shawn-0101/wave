@@ -41,6 +41,7 @@ import paige.navic.domain.model.settings.NowPlayingSliderStyle
 import paige.navic.ui.component.common.SlimSlider
 import paige.navic.ui.component.common.SpermSlider
 import paige.navic.ui.component.common.SpermSliderDefaults
+import paige.navic.ui.component.common.WaveSlider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +82,16 @@ fun NowPlayingSliderStyleDialog(
 							label = stringResource(style.displayName)
 						) {
 							when (style) {
+								NowPlayingSliderStyle.Wave -> {
+									WaveSlider(
+										state = sliderState,
+										onValueChange = onValueChange,
+										modifier = Modifier
+											.requiredWidth(200.dp)
+											.scale(.5f)
+									)
+								}
+
 								NowPlayingSliderStyle.Flat -> {
 									Slider(
 										state = sliderState,

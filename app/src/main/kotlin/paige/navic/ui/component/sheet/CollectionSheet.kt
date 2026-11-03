@@ -63,6 +63,7 @@ import paige.navic.ui.icons.outlined.Close
 import paige.navic.ui.icons.outlined.Delete
 import paige.navic.ui.icons.outlined.Download
 import paige.navic.ui.icons.outlined.DownloadOff
+import paige.navic.ui.icons.outlined.Edit
 import paige.navic.ui.icons.outlined.PlaylistAdd
 import paige.navic.ui.icons.outlined.PlaylistRemove
 import paige.navic.ui.icons.outlined.Queue
@@ -84,6 +85,7 @@ fun CollectionSheet(
 	starred: Boolean? = null,
 	onSetStarred: ((Boolean) -> Unit)? = null,
 	onDelete: (() -> Unit)? = null,
+	onEdit: (() -> Unit)? = null,
 	rating: Int? = null,
 	onSetRating: ((Int) -> Unit)? = null
 ) {
@@ -337,6 +339,19 @@ fun CollectionSheet(
 						contentPadding = contentPadding
 					)
 				}
+			}
+
+			if (onEdit != null) {
+				ListItem(
+					content = { Text(stringResource(R.string.action_edit)) },
+					leadingContent = { Icon(Icons.Outlined.Edit, null) },
+					onClick = {
+						onEdit()
+						onDismissRequest()
+					},
+					colors = colors,
+					contentPadding = contentPadding
+				)
 			}
 
 			if (onDelete != null) {

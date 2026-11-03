@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Navic</string>
+    <string name="app_name" translatable="false">Navic Wave</string>
     <string name="title_library">Библиотека</string>
     <string name="title_playlists">Плейлисты</string>
     <string name="title_settings">Настройки</string>

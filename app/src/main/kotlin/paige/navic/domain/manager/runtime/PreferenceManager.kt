@@ -115,7 +115,7 @@ class PreferenceManager(
 
 	var nowPlayingToolbarPosition by preference(ToolbarPosition.Bottom)
 	var nowPlayingSongInfo by preference(true)
-	var nowPlayingSliderStyle by preference(NowPlayingSliderStyle.Squiggly)
+	var nowPlayingSliderStyle by preference(NowPlayingSliderStyle.Wave)
 	var nowPlayingCoverArtAction by preference(CoverArtTapAction.ShowLyrics)
 	var nowPlayingShowTimeRemaining by preference(false)
 	var customHeaders by preference("")

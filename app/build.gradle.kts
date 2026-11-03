@@ -38,7 +38,7 @@ android {
 	}
 
 	defaultConfig {
-		applicationId = "paige.navic"
+		applicationId = "paige.navic.wave"
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		versionCode = 61
@@ -77,7 +77,7 @@ android {
 
 		debug {
 			applicationIdSuffix = ".debug"
-			resValue("string", "app_name", "Navic (Dev)")
+			resValue("string", "app_name", "Navic Wave (Dev)")
 		}
 	}
 
@@ -183,6 +183,7 @@ room3 {
 }
 
 dependencies {
+	testImplementation(kotlin("test-junit"))
 	// Compose
 	implementation(libs.compose.runtime)
 	implementation(libs.compose.foundation)

@@ -9,6 +9,7 @@ package paige.navic.domain.model.settings
 import paige.navic.R
 
 enum class NowPlayingSliderStyle(val displayName: Int) {
+	Wave(R.string.option_now_playing_slider_style_wave),
 	Flat(R.string.option_now_playing_slider_style_flat),
 	Squiggly(R.string.option_now_playing_slider_style_squiggly),
 	Slim(R.string.option_now_playing_slider_style_slim),

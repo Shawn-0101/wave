@@ -18,6 +18,7 @@ import coil3.ImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.kmpalette.rememberDominantColorState
+import com.kmpalette.rememberPaletteState
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
@@ -90,6 +91,45 @@ fun rememberColorSchemeForCurrentSong(forceDark: Boolean = true): ColorScheme {
 		forceDark = forceDark,
 		style = if (coverArtId != null) PaletteStyle.Content else PaletteStyle.Monochrome
 	)
+}
+
+data class AlbumAccent(val color: Color, val accent: Color)
+
+/** Vivid colours from the current cover, or null if it has none. Theme colours are too muted for this. */
+@Composable
+fun rememberAlbumAccentForCurrentSong(): AlbumAccent? {
+	val player = koinInject<MediaPlayer>()
+	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val coverArtId = playerState.currentSong?.coverArtId
+	val sessionManager = koinInject<SessionManager>()
+	val coilPlatformContext = LocalCoilPlatformContext.current
+	val loader = koinInject<ImageLoader>()
+	val paletteState = rememberPaletteState(cacheSize = 4)
+
+	LaunchedEffect(coverArtId) {
+		if (coverArtId == null) return@LaunchedEffect
+		val request = ImageRequest.Builder(coilPlatformContext)
+			.data(sessionManager.getCoverArtUrl(coverArtId))
+			.memoryCacheKey(coverArtId)
+			.diskCacheKey(coverArtId)
+			.build()
+		loader.execute(request).image?.toImageBitmap()?.let { paletteState.generate(it) }
+	}
+
+	val palette = paletteState.palette ?: return null
+	val main = palette.vibrantSwatch ?: palette.lightVibrantSwatch ?: palette.darkVibrantSwatch
+		?: return null
+	val accent = palette.lightVibrantSwatch ?: palette.lightMutedSwatch ?: main
+	return AlbumAccent(vivid(main.rgb), Color(accent.rgb))
+}
+
+/** Some swatches are dull slate tones, which look grey on a blurred background. */
+private fun vivid(rgb: Int): Color {
+	val hsv = FloatArray(3)
+	android.graphics.Color.colorToHSV(rgb, hsv)
+	hsv[1] = hsv[1].coerceAtLeast(.75f)
+	hsv[2] = hsv[2].coerceAtLeast(.9f)
+	return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 private val IosRed = Color(255, 66, 69)

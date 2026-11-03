@@ -55,6 +55,7 @@ import dev.zt64.subsonic.api.model.Playlist as ApiPlaylist
 fun PlaylistUpdateDialog(
 	songIds: ImmutableList<String>,
 	playlistToExclude: String? = null,
+	onConfirmed: () -> Unit = {},
 	onDismissRequest: () -> Unit
 ) {
 	val viewModel = koinViewModel<PlaylistUpdateDialogViewModel>(
@@ -99,6 +100,7 @@ fun PlaylistUpdateDialog(
 		viewModel.events.collect { event ->
 			when (event) {
 				PlaylistUpdateDialogViewModel.Event.Dismiss -> {
+					onConfirmed()
 					onDismissRequest()
 				}
 			}

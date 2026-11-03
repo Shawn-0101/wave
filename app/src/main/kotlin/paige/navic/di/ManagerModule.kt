@@ -27,6 +27,7 @@ import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.LoginManager
+import paige.navic.domain.manager.session.NavidromeSession
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.ui.AppIconManager
@@ -53,6 +54,7 @@ val managerModule = module {
 	singleOf(::LinkManager)
 	singleOf(::LogManager)
 	singleOf(::LoginManager)
+	singleOf(::NavidromeSession)
 	singleOf(::NotificationManager)
 	singleOf(::PermissionManager)
 	singleOf(::PreferenceManager)

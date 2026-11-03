@@ -17,6 +17,14 @@ import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.header
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.encodeURLPathPart
+import io.ktor.http.isSuccess
+import paige.navic.domain.manager.session.NavidromeSession
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
@@ -29,7 +37,8 @@ class CollectionRepository(
 	private val playlistDao: PlaylistDao,
 	private val songDao: SongDao,
 	private val dbRepository: DbRepository,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val navidrome: NavidromeSession
 ) {
 	suspend fun getLocalData(collectionId: String): DomainSongCollection {
 		return albumDao.getAlbumById(collectionId)?.toDomainModel()
@@ -85,6 +94,31 @@ class CollectionRepository(
 			id = playlistId,
 			songIndicesToRemove = listOf(position)
 		)
+	}
+
+	suspend fun renamePlaylist(playlistId: String, name: String) {
+		sessionManager.api.updatePlaylist(id = playlistId, name = name)
+	}
+
+	suspend fun setPlaylistImage(playlistId: String, jpeg: ByteArray) {
+		navidrome.use { client, base, auth ->
+			val response = client.submitFormWithBinaryData(
+				url = "$base/api/playlist/${playlistId.encodeURLPathPart()}/image",
+				formData = formData {
+					append(
+						"image",
+						jpeg,
+						Headers.build {
+							append(HttpHeaders.ContentType, "image/jpeg")
+							append(HttpHeaders.ContentDisposition, "filename=\"cover.jpg\"")
+						}
+					)
+				}
+			) {
+				header(NavidromeSession.AUTH_HEADER, auth)
+			}
+			check(response.status.isSuccess()) { "Image upload returned ${response.status.value}" }
+		}
 	}
 
 	fun getPagedPlaylistSongs(playlistId: String): Flow<PagingData<DomainSong>> {

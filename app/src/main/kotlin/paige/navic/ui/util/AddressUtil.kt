@@ -7,11 +7,12 @@
 package paige.navic.ui.util
 
 import androidx.core.net.toUri
+import paige.navic.util.network.isLocalOrPrivate
 import java.net.InetAddress
 
 object AddressUtil {
 	fun isAddressLocal(address: String): Boolean {
-		return InetAddress.getByName(address).isLinkLocalAddress
+		return runCatching { InetAddress.getByName(address).isLocalOrPrivate() }.getOrDefault(false)
 	}
 
 	fun extractHostFromUri(uri: String): String? {

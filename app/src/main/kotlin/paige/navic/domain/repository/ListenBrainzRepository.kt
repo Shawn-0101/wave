@@ -1,0 +1,225 @@
+/*
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package paige.navic.domain.repository
+
+import com.russhwolf.settings.Settings
+import com.russhwolf.settings.set
+import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.http.encodeURLPathPart
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.manager.session.NavidromeSession
+import paige.navic.domain.model.DomainSong
+import paige.navic.util.getEncryptedString
+import paige.navic.util.insertEncryptedString
+import paige.navic.util.network.NavicDnsResolver
+import paige.navic.util.network.createHttpClient
+import java.text.Normalizer
+
+data class RecommendedTrack(
+	val title: String,
+	val artist: String,
+	val album: String?,
+	val recordingMbid: String?
+) {
+	val musicBrainzUrl: String?
+		get() = recordingMbid?.let { "https://musicbrainz.org/recording/$it" }
+}
+
+data class Recommendations(
+	val library: List<DomainSong>,
+	val discover: List<RecommendedTrack>
+)
+
+/** [scrobbling] is false when the music server could not be linked for this account. */
+data class ListenBrainzLink(val user: String, val scrobbling: Boolean)
+
+private const val API_URL = "https://api.listenbrainz.org/1"
+private const val MAX_TRACKS = 60
+private const val SEARCH_BATCH_SIZE = 6
+private val RECOMMENDATION_SOURCES = listOf("weekly-exploration", "daily-jams", "weekly-jams")
+private val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+private val TITLE_NOISE_REGEX = Regex("""[(\[].*?[)\]]|\b(feat|ft)\b\.?.*$""")
+
+private fun JsonElement?.string(key: String): String? =
+	(this as? JsonObject)?.get(key)?.jsonPrimitive?.contentOrNull
+
+/** Picks the newest playlist of each recommendation source from a `createdfor` response. */
+internal fun parseRecommendationPlaylistIds(body: String): List<String> {
+	val playlists = Json.parseToJsonElement(body).jsonObject["playlists"]?.jsonArray.orEmpty()
+		.mapNotNull { it.jsonObject["playlist"] }
+	return RECOMMENDATION_SOURCES.mapNotNull { source ->
+		playlists
+			.filter { playlist ->
+				val algorithm = playlist.jsonObject["extension"]?.jsonObject
+					?.get("https://musicbrainz.org/doc/jspf#playlist")?.jsonObject
+					?.get("additional_metadata")?.jsonObject
+					?.get("algorithm_metadata")
+				algorithm.string("source_patch") == source
+			}
+			.maxByOrNull { it.string("date").orEmpty() }
+			?.string("identifier")
+			?.let { MBID_REGEX.find(it)?.value }
+	}
+}
+
+internal fun parsePlaylistTracks(body: String): List<RecommendedTrack> =
+	Json.parseToJsonElement(body).jsonObject["playlist"]?.jsonObject?.get("track")?.jsonArray.orEmpty()
+		.mapNotNull { track ->
+			val title = track.string("title") ?: return@mapNotNull null
+			val artist = track.string("creator") ?: return@mapNotNull null
+			val identifier = track.jsonObject["identifier"]?.let { element ->
+				runCatching { element.jsonArray.firstOrNull()?.jsonPrimitive?.contentOrNull }
+					.getOrNull() ?: runCatching { element.jsonPrimitive.contentOrNull }.getOrNull()
+			}
+			RecommendedTrack(
+				title = title,
+				artist = artist,
+				album = track.string("album"),
+				recordingMbid = identifier?.let { MBID_REGEX.find(it)?.value }
+			)
+		}
+
+private fun normalized(text: String): String =
+	Normalizer.normalize(text.lowercase().replace(TITLE_NOISE_REGEX, " "), Normalizer.Form.NFD)
+		.filter { it.isLetterOrDigit() }
+
+/** Tags differ between sources, so titles must match and one artist must contain the other. */
+internal fun isSameTrack(
+	songTitle: String,
+	songArtist: String?,
+	track: RecommendedTrack
+): Boolean {
+	val artist = normalized(songArtist.orEmpty())
+	val recommendedArtist = normalized(track.artist)
+	return normalized(songTitle) == normalized(track.title) &&
+		artist.isNotEmpty() && recommendedArtist.isNotEmpty() &&
+		(artist in recommendedArtist || recommendedArtist in artist)
+}
+
+class ListenBrainzRepository(
+	private val settings: Settings,
+	private val navidrome: NavidromeSession,
+	private val preferenceManager: PreferenceManager,
+	private val dnsResolver: NavicDnsResolver,
+	private val searchRepository: SearchRepository
+) {
+	// No custom headers here: those are meant for the music server, not a third party.
+	private val listenBrainz: HttpClient by lazy {
+		createHttpClient(proxyUrl = preferenceManager.proxyUrl, dnsResolver = dnsResolver)
+	}
+
+	var user: String
+		get() = settings.getString("listenBrainzUser", "")
+		private set(value) {
+			settings["listenBrainzUser"] = value
+		}
+
+	private var token: String
+		get() = settings.getEncryptedString("listenBrainzToken", "")
+		set(value) {
+			settings.insertEncryptedString("listenBrainzToken", value)
+		}
+
+	/** Returns null if ListenBrainz rejects [newToken]. */
+	suspend fun link(newToken: String): ListenBrainzLink? {
+		val response = listenBrainz.get("$API_URL/validate-token") {
+			header(HttpHeaders.Authorization, "Token $newToken")
+		}
+		val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+		val validUser = body.string("user_name")
+			.takeIf { body["valid"]?.jsonPrimitive?.booleanOrNull == true }
+			?: return null
+
+		token = newToken
+		user = validUser
+		return ListenBrainzLink(validUser, linkServer(newToken))
+	}
+
+	suspend fun unlink() {
+		runCatching { navidrome.use { client, base, auth ->
+			client.delete("$base/api/listenbrainz/link") { header(NavidromeSession.AUTH_HEADER, auth) }
+		} }
+		token = ""
+		user = ""
+	}
+
+	/** Whether the music server is forwarding scrobbles, or null if it could not be asked. */
+	suspend fun isServerLinked(): Boolean? = runCatching {
+		navidrome.use { client, base, auth ->
+			val response = client.get("$base/api/listenbrainz/link") {
+				header(NavidromeSession.AUTH_HEADER, auth)
+			}
+			Json.parseToJsonElement(response.bodyAsText()).jsonObject["status"]
+				?.jsonPrimitive?.booleanOrNull
+		}
+	}.getOrNull()
+
+	suspend fun recommendations(): Recommendations {
+		val account = user.encodeURLPathPart()
+		val playlists = listenBrainzGet("$API_URL/user/$account/playlists/createdfor?count=25")
+		val tracks = parseRecommendationPlaylistIds(playlists)
+			.flatMap { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
+			.distinctBy { normalized(it.title) + normalized(it.artist) }
+			.take(MAX_TRACKS)
+
+		val matches = tracks.chunked(SEARCH_BATCH_SIZE).flatMap { batch ->
+			coroutineScope {
+				batch.map { track -> async { track to findInLibrary(track) } }.awaitAll()
+			}
+		}
+		return Recommendations(
+			library = matches.mapNotNull { it.second }.distinctBy { it.id },
+			discover = matches.filter { it.second == null }.map { it.first }
+		)
+	}
+
+	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? =
+		searchRepository.search("${track.title} ${track.artist}")
+			.filterIsInstance<DomainSong>()
+			.firstOrNull { isSameTrack(it.title, it.artistName, track) }
+
+	private suspend fun listenBrainzGet(url: String): String {
+		val response = listenBrainz.get(url) {
+			if (token.isNotEmpty()) header(HttpHeaders.Authorization, "Token $token")
+		}
+		check(response.status.isSuccess()) { "ListenBrainz returned ${response.status.value}" }
+		return response.bodyAsText()
+	}
+
+	private suspend fun linkServer(newToken: String): Boolean = runCatching {
+		navidrome.use { client, base, auth ->
+			client.put("$base/api/listenbrainz/link") {
+				header(NavidromeSession.AUTH_HEADER, auth)
+				contentType(ContentType.Application.Json)
+				setBody(buildJsonObject { put("token", newToken) }.toString())
+			}.status.isSuccess()
+		}
+	}.getOrDefault(false)
+}

@@ -6,6 +6,11 @@
 
 package paige.navic.ui.component.common
 
+import kotlin.math.exp
+import paige.navic.playback.exoplayer.impl.playback.AudioLevelMeter
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -58,7 +63,8 @@ private val BLUR_RADIUS = 80.dp
 fun BlendBackground(
 	coverArtId: String?,
 	modifier: Modifier = Modifier,
-	isPaused: Boolean = false
+	isPaused: Boolean = false,
+	reactiveLevel: (() -> Float)? = null
 ) {
 	var elapsedNanos by remember { mutableLongStateOf(0L) }
 
@@ -107,6 +113,11 @@ fun BlendBackground(
 		// blur has to wrap the AndroidView, not the content inside it
 		modifier = modifier
 			.fillMaxSize()
+			.graphicsLayer {
+				val pulse = reactiveLevel?.invoke() ?: 0f
+				scaleX = 1f + .06f * pulse
+				scaleY = 1f + .06f * pulse
+			}
 			.background(MaterialTheme.colorScheme.background)
 			.renderAtScale(RENDER_SCALE)
 			.backwardsCompatibleBlur(BLUR_RADIUS * RENDER_SCALE)
@@ -171,9 +182,63 @@ fun BlendBackground(
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
+				.graphicsLayer { alpha = 1f - .25f * (reactiveLevel?.invoke() ?: 0f) }
 				.background(Color.Black.copy(alpha = 0.4f))
 		)
 	}
+}
+
+/** The music level and intensity, eased frame by frame so motion breathes instead of flickering. */
+class AudioMotion {
+	val level = mutableFloatStateOf(0f)
+	val intensity = mutableFloatStateOf(0f)
+
+	/** Eased frequency bands, bass first. Read during drawing; [level] changes each frame too. */
+	val bands = FloatArray(AudioLevelMeter.BANDS)
+}
+
+/** Per frame easing for spectrum bands, like the 0.25 smoothing at 30 fps, but frame-rate independent. */
+internal fun bandEase(seconds: Float, rising: Boolean): Float =
+	1f - exp(-seconds / if (rising) .045f else .12f)
+
+/** How long the level takes to settle after a hit: calm songs drift down, energetic ones snap. */
+internal fun followSeconds(intensity: Float): Float = .3f - .25f * intensity.coerceIn(0f, 1f)
+
+/** Hits always land quickly so motion stays on the beat. */
+internal fun riseSeconds(intensity: Float): Float = .07f - .04f * intensity.coerceIn(0f, 1f)
+
+@Composable
+fun rememberAudioMotion(active: Boolean): AudioMotion {
+	val motion = remember { AudioMotion() }
+	val heard = remember { FloatArray(2) }
+	val heardBands = remember { FloatArray(AudioLevelMeter.BANDS) }
+	LaunchedEffect(active) {
+		var last = -1L
+		while (active || motion.level.floatValue > .001f) {
+			withFrameNanos { now ->
+				val seconds = if (last < 0) 0f else (now - last) / 1_000_000_000f
+				last = now
+				AudioLevelMeter.heardAt(System.nanoTime(), heard, heardBands)
+				for (i in motion.bands.indices) {
+					val target = if (active) heardBands[i] else 0f
+					motion.bands[i] += (target - motion.bands[i]) * bandEase(seconds, target > motion.bands[i])
+				}
+				val intensityTarget = if (active) heard[1] else 0f
+				motion.intensity.floatValue +=
+					(intensityTarget - motion.intensity.floatValue) * (1f - exp(-seconds / 1.5f))
+				val target = if (active) heard[0] else 0f
+				val follow = if (target > motion.level.floatValue) {
+					riseSeconds(motion.intensity.floatValue)
+				} else {
+					followSeconds(motion.intensity.floatValue)
+				}
+				motion.level.floatValue += (target - motion.level.floatValue) * (1f - exp(-seconds / follow))
+			}
+		}
+		motion.level.floatValue = 0f
+		motion.bands.fill(0f)
+	}
+	return motion
 }
 
 private fun angle(elapsedNanos: Long, periodNanos: Long): Float =

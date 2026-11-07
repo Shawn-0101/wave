@@ -92,6 +92,16 @@ private fun Content(recommendations: Recommendations) {
 	val uriHandler = LocalUriHandler.current
 
 	LazyColumn {
+		if (recommendations.fromRadio) {
+			item {
+				Text(
+					text = stringResource(R.string.for_you_from_radio),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+				)
+			}
+		}
 		if (recommendations.library.isNotEmpty()) {
 			item { SectionTitle(stringResource(R.string.for_you_in_library)) }
 			itemsIndexed(recommendations.library, key = { _, song -> song.id }) { index, song ->

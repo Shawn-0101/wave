@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.settings
 
+import paige.navic.domain.model.settings.NowPlayingBackgroundReaction
+import paige.navic.domain.model.settings.NowPlayingArtworkStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -79,7 +81,7 @@ fun SettingsNowPlayingScreen() {
 						checked = preferenceManager.swipeToSkip,
 						onCheckedChange = { preferenceManager.swipeToSkip = it },
 						content = { Text(stringResource(R.string.option_swipe_to_skip)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 6)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_cover_art_action)) },
@@ -87,7 +89,7 @@ fun SettingsNowPlayingScreen() {
 						selectedChoice = preferenceManager.nowPlayingCoverArtAction,
 						onChoiceSelected = { preferenceManager.nowPlayingCoverArtAction = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 6)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_now_playing_background_style)) },
@@ -96,13 +98,30 @@ fun SettingsNowPlayingScreen() {
 						selectedChoice = preferenceManager.nowPlayingBackgroundStyle,
 						onChoiceSelected = { preferenceManager.nowPlayingBackgroundStyle = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 6)
+					)
+					SettingsChoiceItem(
+						content = { Text(stringResource(R.string.option_now_playing_artwork_style)) },
+						choices = NowPlayingArtworkStyle.entries.toImmutableList(),
+						selectedChoice = preferenceManager.nowPlayingArtworkStyle,
+						onChoiceSelected = { preferenceManager.nowPlayingArtworkStyle = it },
+						label = { stringResource(it.displayName) },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 6)
+					)
+					SettingsChoiceItem(
+						content = { Text(stringResource(R.string.option_background_reaction)) },
+						description = stringResource(R.string.subtitle_background_reaction),
+						choices = NowPlayingBackgroundReaction.entries.toImmutableList(),
+						selectedChoice = preferenceManager.nowPlayingBackgroundReaction,
+						onChoiceSelected = { preferenceManager.nowPlayingBackgroundReaction = it },
+						label = { stringResource(it.displayName) },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 4, count = 6)
 					)
 					SegmentedListItem(
 						onClick = { sliderStyleDialogOpen = true },
 						content = { Text(stringResource(R.string.option_now_playing_slider_style)) },
 						supportingContent = { Text(stringResource(preferenceManager.nowPlayingSliderStyle.displayName)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 5, count = 6)
 					)
 				}
 

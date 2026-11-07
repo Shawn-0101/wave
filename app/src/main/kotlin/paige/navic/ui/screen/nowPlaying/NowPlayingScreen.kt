@@ -6,6 +6,15 @@
 
 package paige.navic.ui.screen.nowPlaying
 
+import paige.navic.ui.component.common.BackgroundWaves
+import paige.navic.domain.model.settings.NowPlayingBackgroundReaction
+import paige.navic.ui.component.common.rememberAudioMotion
+import paige.navic.ui.screen.nowPlaying.component.StandbyEffects
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -75,6 +84,12 @@ fun NowPlayingScreen() {
 	val songIsStarred by viewModel.songIsStarred.collectAsStateWithLifecycle()
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
 
+	val audioMotion = rememberAudioMotion(
+		active = preferenceManager.nowPlayingBackgroundReaction != NowPlayingBackgroundReaction.Off &&
+			!playerState.isPaused
+	)
+	var standbyTouches by remember { mutableIntStateOf(0) }
+
 	val sheetState = LocalSheetState.current
 	val closeScope = rememberCoroutineScope()
 	val animateToDismiss = dropUnlessResumed {
@@ -129,7 +144,20 @@ fun NowPlayingScreen() {
 			) {
 				BlendBackground(
 					coverArtId = song?.coverArtId,
-					isPaused = playerState.isPaused || currentScreen is Screen.Queue
+					isPaused = playerState.isPaused || currentScreen is Screen.Queue,
+					reactiveLevel = if (
+						preferenceManager.nowPlayingBackgroundReaction == NowPlayingBackgroundReaction.Pulse
+					) {
+						{ audioMotion.level.floatValue }
+					} else null
+				)
+			}
+			if (preferenceManager.nowPlayingBackgroundReaction == NowPlayingBackgroundReaction.Waves) {
+				BackgroundWaves(
+					level = { audioMotion.level.floatValue },
+					intensity = { audioMotion.intensity.floatValue },
+					bands = { audioMotion.bands },
+					active = !playerState.isPaused && currentScreen !is Screen.Queue
 				)
 			}
 			if (!isPlayerCurrent) return@Box
@@ -158,9 +186,18 @@ fun NowPlayingScreen() {
 				}
 				// TODO: figure out why artwork pager unnecessarily resizes when you drag the sheet
 				if (isLandscape) {
+					StandbyEffects(standbyTouches)
 					Row(
 						modifier = Modifier
 							.fillMaxSize()
+							.pointerInput(Unit) {
+								awaitPointerEventScope {
+									while (true) {
+										awaitPointerEvent(PointerEventPass.Initial)
+										standbyTouches++
+									}
+								}
+							}
 							.padding(padding),
 						horizontalArrangement = Arrangement.SpaceEvenly,
 						verticalAlignment = Alignment.CenterVertically

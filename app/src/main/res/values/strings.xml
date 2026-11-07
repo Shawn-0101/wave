@@ -122,6 +122,14 @@
 	<string name="option_now_playing_slider_style">Slider style</string>
 	<string name="option_now_playing_slider_style_wave">Wave</string>
 	<string name="title_for_you">For You</string>
+	<string name="option_now_playing_artwork_style">Cover style</string>
+	<string name="option_artwork_style_cover">Album art</string>
+	<string name="option_artwork_style_vinyl">Vinyl</string>
+	<string name="option_background_reaction">Music reaction</string>
+	<string name="subtitle_background_reaction">How the background moves with the music</string>
+	<string name="option_background_reaction_off">Off</string>
+	<string name="option_background_reaction_pulse">Pulse</string>
+	<string name="option_background_reaction_waves">Waves</string>
 	<string name="title_all_songs">All songs</string>
 	<string name="title_edit_playlist">Edit playlist</string>
 	<string name="playlist_recently_added">Recently added</string>
@@ -139,6 +147,7 @@
 	<string name="for_you_discover">Discover</string>
 	<string name="for_you_not_linked">Link your ListenBrainz account to get recommendations.</string>
 	<string name="for_you_empty">ListenBrainz has no recommendations for you yet. They appear once it has enough listening history.</string>
+	<string name="for_you_from_radio">Based on artists you play most. Your personal ListenBrainz picks will replace these once ListenBrainz has made them.</string>
 	<string name="for_you_failed">Could not load recommendations. Check your connection.</string>
 	<string name="listenbrainz_intro">Paste your user token from the ListenBrainz settings page.</string>
 	<string name="listenbrainz_token">User token</string>

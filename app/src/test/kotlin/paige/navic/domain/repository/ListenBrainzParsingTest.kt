@@ -45,6 +45,29 @@ class ListenBrainzParsingTest {
 	}
 
 	@Test
+	fun readsRadioTracksFromThePayload() {
+		val body = """{"payload":{"feedback":[],"jspf":{"playlist":{"track":[
+			{"title":"Aruarian Dance","creator":"Nujabes","identifier":"https://musicbrainz.org/recording/$recording"}
+		]}}}}"""
+		val tracks = parseRadioTracks(body)
+		assertEquals(1, tracks.size)
+		assertEquals("Nujabes", tracks.single().artist)
+		assertEquals(recording, tracks.single().recordingMbid)
+		assertEquals(emptyList(), parseRadioTracks("""{"code":401,"error":"auth"}"""))
+	}
+
+	@Test
+	fun radioPromptsKeepArtistNamesIntact() {
+		assertEquals("artist:(Nujabes)", radioPrompt("Nujabes"))
+		assertEquals("artist:(Sigur Ros  Live)", radioPrompt("Sigur Ros (Live)"))
+	}
+
+	@Test
+	fun interleavingMixesEverySeed() {
+		assertEquals(listOf(1, 10, 2, 20, 3), interleave(listOf(listOf(1, 2, 3), listOf(10, 20))))
+	}
+
+	@Test
 	fun matchingToleratesTagDifferences() {
 		val track = RecommendedTrack("Battlecry (feat. Shing02)", "Nujabes feat. Shing02", null, null)
 		assertTrue(isSameTrack("battlecry", "Nujabes", track))

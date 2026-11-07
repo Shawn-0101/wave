@@ -6,6 +6,9 @@
 
 package paige.navic.domain.repository
 
+import java.net.URLEncoder
+import paige.navic.domain.manager.session.SessionManager
+import dev.zt64.subsonic.api.model.AlbumListType as ApiAlbumListType
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
 import io.ktor.client.HttpClient
@@ -52,9 +55,11 @@ data class RecommendedTrack(
 		get() = recordingMbid?.let { "https://musicbrainz.org/recording/$it" }
 }
 
+/** [fromRadio] is true while ListenBrainz has no personal playlists yet and artist radio stands in. */
 data class Recommendations(
 	val library: List<DomainSong>,
-	val discover: List<RecommendedTrack>
+	val discover: List<RecommendedTrack>,
+	val fromRadio: Boolean = false
 )
 
 /** [scrobbling] is false when the music server could not be linked for this account. */
@@ -64,6 +69,7 @@ private const val API_URL = "https://api.listenbrainz.org/1"
 private const val MAX_TRACKS = 60
 private const val SEARCH_BATCH_SIZE = 6
 private val RECOMMENDATION_SOURCES = listOf("weekly-exploration", "daily-jams", "weekly-jams")
+private const val RADIO_SEED_ARTISTS = 3
 private val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 private val TITLE_NOISE_REGEX = Regex("""[(\[].*?[)\]]|\b(feat|ft)\b\.?.*$""")
 
@@ -106,6 +112,25 @@ internal fun parsePlaylistTracks(body: String): List<RecommendedTrack> =
 			)
 		}
 
+/** Tracks from an LB Radio response, which wraps a JSPF playlist in its payload. */
+internal fun parseRadioTracks(body: String): List<RecommendedTrack> {
+	val jspf = Json.parseToJsonElement(body).jsonObject["payload"]?.jsonObject?.get("jspf")
+		?: return emptyList()
+	return parsePlaylistTracks(jspf.toString())
+}
+
+/** An LB Radio prompt for one artist; brackets would end the term early, so they are dropped. */
+internal fun radioPrompt(artist: String): String =
+	"artist:(" + artist.replace("(", " ").replace(")", " ").trim() + ")"
+
+/** Takes one item from each list in turn, so every seed artist is represented near the top. */
+internal fun <T> interleave(lists: List<List<T>>): List<T> {
+	val result = mutableListOf<T>()
+	val longest = lists.maxOfOrNull { it.size } ?: 0
+	for (i in 0 until longest) lists.forEach { list -> list.getOrNull(i)?.let(result::add) }
+	return result
+}
+
 private fun normalized(text: String): String =
 	Normalizer.normalize(text.lowercase().replace(TITLE_NOISE_REGEX, " "), Normalizer.Form.NFD)
 		.filter { it.isLetterOrDigit() }
@@ -126,6 +151,7 @@ internal fun isSameTrack(
 class ListenBrainzRepository(
 	private val settings: Settings,
 	private val navidrome: NavidromeSession,
+	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
 	private val dnsResolver: NavicDnsResolver,
 	private val searchRepository: SearchRepository
@@ -184,8 +210,10 @@ class ListenBrainzRepository(
 	suspend fun recommendations(): Recommendations {
 		val account = user.encodeURLPathPart()
 		val playlists = listenBrainzGet("$API_URL/user/$account/playlists/createdfor?count=25")
-		val tracks = parseRecommendationPlaylistIds(playlists)
+		val personal = parseRecommendationPlaylistIds(playlists)
 			.flatMap { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
+		val fromRadio = personal.isEmpty()
+		val tracks = (if (fromRadio) radioTracks() else personal)
 			.distinctBy { normalized(it.title) + normalized(it.artist) }
 			.take(MAX_TRACKS)
 
@@ -196,8 +224,25 @@ class ListenBrainzRepository(
 		}
 		return Recommendations(
 			library = matches.mapNotNull { it.second }.distinctBy { it.id },
-			discover = matches.filter { it.second == null }.map { it.first }
+			discover = matches.filter { it.second == null }.map { it.first },
+			fromRadio = fromRadio
 		)
+	}
+
+	/** LB Radio for the artists played most on the server, or random ones if nothing is played yet. */
+	private suspend fun radioTracks(): List<RecommendedTrack> {
+		val albums = sessionManager.api.getAlbumsID3(ApiAlbumListType.Frequent, 30)
+			.ifEmpty { sessionManager.api.getAlbumsID3(ApiAlbumListType.Random, 30) }
+		val seeds = albums.mapNotNull { it.artistName?.takeIf(String::isNotBlank) }
+			.distinct()
+			.take(RADIO_SEED_ARTISTS)
+		return interleave(seeds.map { artist ->
+			// An artist ListenBrainz doesn't know just contributes nothing.
+			runCatching {
+				val prompt = URLEncoder.encode(radioPrompt(artist), "UTF-8")
+				parseRadioTracks(listenBrainzGet("$API_URL/explore/lb-radio?prompt=$prompt&mode=easy"))
+			}.getOrDefault(emptyList())
+		})
 	}
 
 	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? =

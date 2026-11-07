@@ -6,6 +6,9 @@
 
 package paige.navic.ui.screen.nowPlaying.component
 
+import paige.navic.ui.component.common.VinylDisc
+import paige.navic.domain.model.settings.NowPlayingArtworkStyle
+import paige.navic.domain.manager.runtime.PreferenceManager
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,6 +39,7 @@ fun NowPlayingArtwork(
 	song: DomainSong
 ) {
 	val player = koinInject<MediaPlayer>()
+	val preferenceManager = koinInject<PreferenceManager>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 
 	val padding by animateDpAsState(
@@ -47,12 +51,22 @@ fun NowPlayingArtwork(
 		modifier = modifier,
 		contentAlignment = Alignment.Center
 	) {
+		val artworkModifier = Modifier
+			.aspectRatio(1f)
+			.then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
+			.padding(padding)
+		if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) {
+			VinylDisc(
+				coverArtId = song.coverArtId,
+				spinning = !playerState.isPaused && playerState.currentSong?.id == song.id,
+				modifier = artworkModifier,
+				onClick = onClick
+			)
+			return@Box
+		}
 		CoverArt(
 			coverArtId = song.coverArtId,
-			modifier = Modifier
-				.aspectRatio(1f)
-				.then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
-				.padding(padding),
+			modifier = artworkModifier,
 			shadowElevation = 8.dp,
 			onClick = onClick
 		)

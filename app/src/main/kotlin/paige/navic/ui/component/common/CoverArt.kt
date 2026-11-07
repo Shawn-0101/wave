@@ -6,6 +6,8 @@
 
 package paige.navic.ui.component.common
 
+import paige.navic.ui.util.TrimDarkBorders
+import coil3.request.transformations
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
@@ -37,7 +39,7 @@ import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
 fun CoverArt(
 	modifier: Modifier = Modifier,
 	coverArtId: String?,
-	contentScale: ContentScale = if (coverArtId?.startsWith("ar-") == true) ContentScale.Crop else ContentScale.Fit,
+	contentScale: ContentScale = ContentScale.Crop,
 	contentDescription: String? = null,
 	onClick: (() -> Unit)? = null,
 	onLongClick: (() -> Unit)? = null,
@@ -67,6 +69,7 @@ fun CoverArt(
 			.diskCachePolicy(CachePolicy.ENABLED)
 			.memoryCachePolicy(CachePolicy.ENABLED)
 			.crossfade(crossfadeMs)
+			.transformations(TrimDarkBorders)
 			.build()
 	}
 

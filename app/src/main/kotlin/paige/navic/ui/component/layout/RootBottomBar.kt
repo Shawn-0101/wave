@@ -48,8 +48,11 @@ fun RootBottomBar(
 	if (sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium) return
 
 	val preferenceManager = koinInject<PreferenceManager>()
-	val scrolled =
-		scrolled && preferenceManager.bottomBarCollapseMode == BottomBarCollapseMode.OnScroll
+	val player = koinInject<MediaPlayer>()
+	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val hasSong = playerState.currentSong != null
+	val scrolled = scrolled && !hasSong &&
+		preferenceManager.bottomBarCollapseMode == BottomBarCollapseMode.OnScroll
 	val detached = preferenceManager.miniPlayerStyle == MiniPlayerStyle.Detached
 	val progress by animateFloatAsState(
 		targetValue = if (scrolled) 0f else 1f,
@@ -62,10 +65,6 @@ fun RootBottomBar(
 		targetValue = if (scrolled || !shadows) 0f else 1f,
 		animationSpec = tween(durationMillis = 600)
 	)
-
-	val player = koinInject<MediaPlayer>()
-	val playerState by player.uiState.collectAsStateWithLifecycle()
-	val hasSong = playerState.currentSong != null
 
 	Column(
 		modifier = modifier.then(

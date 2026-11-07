@@ -6,6 +6,7 @@
 
 package paige.navic.playback.exoplayer
 
+import paige.navic.playback.exoplayer.impl.playback.ExoAudioLevelProcessor
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -83,6 +84,7 @@ class ExoStateHolder : KoinComponent {
 	lateinit var mediaSession: MediaSession
 
 	val gainProcessor = ExoAudioGainProcessor()
+	private val levelProcessor = ExoAudioLevelProcessor()
 
 
 	private class MediaSessionCallback(private val player: ExoPlayer) : MediaSession.Callback {
@@ -166,7 +168,7 @@ class ExoStateHolder : KoinComponent {
 	}
 
 	private fun createRenderers(context: Context): RenderersFactory {
-		val audioProcessors = arrayOf<AudioProcessor>(gainProcessor)
+		val audioProcessors = arrayOf<AudioProcessor>(gainProcessor, levelProcessor)
 		val audioSinkBuilder = DefaultAudioSink.Builder(context)
 
 		if (preferenceManager.floatOutputEnabled) {

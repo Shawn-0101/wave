@@ -22,6 +22,8 @@ data class PlayerUiState(
 	val repeatMode: Int = 0,
 	val progress: Float = 0f,
 	val isLoading: Boolean = false,
+	/** A finger is on the progress bar or the vinyl; the play button holds still until it lets go. */
+	val isScrubbing: Boolean = false,
 	val preservePitch: Boolean = true,
 	val playbackSpeed: Float = 1.0f,
 	val playbackBitrate: Int? = null,

@@ -1093,6 +1093,28 @@ class MediaPlayer(
 		_uiState.update { it.copy(playbackSpeed = value) }
 	}
 
+	fun setScrubbing(scrubbing: Boolean) {
+		_uiState.update { it.copy(isScrubbing = scrubbing) }
+	}
+
+	/** Silences the player while it keeps running, so the vinyl deck can scratch over it. */
+	fun setMuted(muted: Boolean) {
+		controller?.volume = if (muted) 0f else 1f
+	}
+
+	/** Current position in the playing song; call on the main thread. */
+	fun positionMs(): Long = controller?.currentPosition ?: 0L
+
+	/** Seeks to [positionMs] inside the current song, clamped to its length. */
+	fun seekToMs(positionMs: Long) = launch(Dispatchers.Main.immediate) {
+		controller?.let {
+			val duration = it.effectiveDurationMs()
+			val target = if (duration > 0) positionMs.coerceIn(0L, (duration - 250).coerceAtLeast(0L)) else positionMs.coerceAtLeast(0L)
+			it.seekTo(target)
+			if (duration > 0) _uiState.update { state -> state.copy(progress = target.toFloat() / duration) }
+		}
+	}
+
 	fun setPreservePitch(value: Boolean) = this@MediaPlayer.launch {
 		controller?.playbackParameters = PlaybackParameters(
 			uiState.value.playbackSpeed,

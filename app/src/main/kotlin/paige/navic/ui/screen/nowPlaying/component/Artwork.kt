@@ -7,6 +7,10 @@
 package paige.navic.ui.screen.nowPlaying.component
 
 import paige.navic.ui.component.common.VinylDisc
+import paige.navic.ui.component.common.VinylState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import paige.navic.domain.model.settings.NowPlayingArtworkStyle
 import paige.navic.domain.manager.runtime.PreferenceManager
 import androidx.compose.animation.core.animateDpAsState
@@ -42,8 +46,10 @@ fun NowPlayingArtwork(
 	val preferenceManager = koinInject<PreferenceManager>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 
+	val vinylState = remember { VinylState() }
 	val padding by animateDpAsState(
-		targetValue = if (playerState.isPaused || playerState.currentSong?.id != song.id)
+		// A record held for a brake pauses the music but shouldn't shrink under the finger.
+		targetValue = if ((playerState.isPaused && !vinylState.held) || playerState.currentSong?.id != song.id)
 			48.dp
 		else 16.dp
 	)
@@ -56,11 +62,17 @@ fun NowPlayingArtwork(
 			.then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
 			.padding(padding)
 		if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) {
+			val isCurrent = playerState.currentSong?.id == song.id
+			val context = LocalContext.current
+			val scope = rememberCoroutineScope()
 			VinylDisc(
 				coverArtId = song.coverArtId,
-				spinning = !playerState.isPaused && playerState.currentSong?.id == song.id,
-				modifier = artworkModifier,
-				onClick = onClick
+				spinning = !playerState.isPaused && isCurrent,
+				state = vinylState,
+				armDown = isCurrent && (!playerState.isPaused || vinylState.held),
+				progress = if (isCurrent) playerState.progress else 0f,
+				// The record you can play with is the one on the platter; tap and drag act on it.
+				modifier = if (isCurrent) artworkModifier.vinylDeck(vinylState, player, scope, context) else artworkModifier
 			)
 			return@Box
 		}

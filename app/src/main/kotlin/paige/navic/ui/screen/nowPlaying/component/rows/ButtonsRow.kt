@@ -153,13 +153,15 @@ fun NowPlayingButtonsRow() {
 			enabled = enabled,
 			interactionSource = interactionSource
 		) {
-			val painter = playPauseIconPainter(playerState.isPaused)
+			// While scrubbing, seeks would flicker the icon and spinner; show a steady paused button.
+			val showPaused = playerState.isPaused || playerState.isScrubbing
+			val painter = playPauseIconPainter(showPaused)
 			val description = stringResource(
-				if (playerState.isPaused)
+				if (showPaused)
 					R.string.action_play
 				else R.string.action_pause
 			)
-			AnimatedContent(playerState.isLoading) { isBuffering ->
+			AnimatedContent(playerState.isLoading && !playerState.isScrubbing) { isBuffering ->
 				if (!isBuffering) {
 					Icon(
 						painter = painter,

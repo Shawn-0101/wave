@@ -16,6 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -39,13 +43,32 @@ fun NowPlayingProgressBar() {
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val enabled = playerState.currentSong != null
 	val sliderState = rememberSliderState(value = playerState.progress)
+	val fingerDown = remember { booleanArrayOf(false) }
+	// Only move the thumb while dragging; one seek on release keeps the music from stuttering.
 	val onValueChange: (Float) -> Unit = { value ->
 		sliderState.value = value
-		player.seek(value)
+		// Some styles report taps after the finger has already lifted: seek those at once.
+		if (fingerDown[0]) player.setScrubbing(true) else player.seek(value)
+	}
+	// Watches the finger lift off any slider style, without taking its touches.
+	val seekOnRelease = Modifier.pointerInput(player) {
+		awaitEachGesture {
+			awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+			fingerDown[0] = true
+			// The slider claims the drag, so wait for the lift ourselves rather than give up on it.
+			do {
+				val event = awaitPointerEvent(PointerEventPass.Initial)
+			} while (event.changes.any { it.pressed })
+			fingerDown[0] = false
+			if (player.uiState.value.isScrubbing) {
+				player.seek(sliderState.value)
+				player.setScrubbing(false)
+			}
+		}
 	}
 
 	LaunchedEffect(playerState.progress, playerState.isPaused) {
-		sliderState.value = playerState.progress
+		if (!playerState.isScrubbing) sliderState.value = playerState.progress
 	}
 
 	when (preferenceManager.nowPlayingSliderStyle) {
@@ -55,7 +78,7 @@ fun NowPlayingProgressBar() {
 			WaveSlider(
 				state = sliderState,
 				onValueChange = onValueChange,
-				modifier = Modifier.padding(horizontal = 16.dp),
+				modifier = seekOnRelease.padding(horizontal = 16.dp),
 				enabled = enabled,
 				playing = !playerState.isPaused,
 				color = albumAccent?.color ?: colorScheme.primary,
@@ -67,7 +90,7 @@ fun NowPlayingProgressBar() {
 			Slider(
 				state = sliderState,
 				onValueChange = onValueChange,
-				modifier = Modifier.padding(horizontal = 16.dp),
+				modifier = seekOnRelease.padding(horizontal = 16.dp),
 				enabled = enabled
 			)
 		}
@@ -77,7 +100,7 @@ fun NowPlayingProgressBar() {
 			SpermSlider(
 				state = sliderState,
 				onValueChange = onValueChange,
-				modifier = Modifier.padding(horizontal = if (isYoyo) 7.dp else 14.dp),
+				modifier = seekOnRelease.padding(horizontal = if (isYoyo) 7.dp else 14.dp),
 				thumb = {
 					SliderDefaults.Thumb(
 						enabled = playerState.currentSong != null,
@@ -101,7 +124,7 @@ fun NowPlayingProgressBar() {
 			SlimSlider(
 				state = sliderState,
 				onValueChange = onValueChange,
-				modifier = Modifier.padding(horizontal = 16.dp),
+				modifier = seekOnRelease.padding(horizontal = 16.dp),
 				enabled = enabled
 			)
 		}

@@ -17,6 +17,9 @@
 
 	<!-- needed for widgets (glance automatically adds these but just putting this here to be explicit) -->
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
+
+	<!-- light ticks while turning the vinyl deck -->
+	<uses-permission android:name="android.permission.VIBRATE" />
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
 	<!-- needed for the playback service and widgets -->

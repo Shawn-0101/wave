@@ -252,6 +252,7 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 		) return AudioFormat.NOT_SET
 		follower = LevelFollower(inputAudioFormat.sampleRate)
 		spectrum = Spectrum(inputAudioFormat.sampleRate)
+		ScratchTape.configure(inputAudioFormat.sampleRate)
 		return inputAudioFormat
 	}
 
@@ -270,10 +271,16 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 		if (mono.size < frames) mono = FloatArray(frames)
 		for (frame in 0 until frames) {
 			var sum = 0f
-			repeat(channels) {
-				sum += if (isFloat) buffer.float else buffer.short / 32768f
+			var left = 0f
+			var right = 0f
+			repeat(channels) { channel ->
+				val sample = if (isFloat) buffer.float else buffer.short / 32768f
+				if (channel == 0) left = sample
+				if (channel == 1) right = sample
+				sum += sample
 			}
 			mono[frame] = sum / channels
+			ScratchTape.write(left, if (channels > 1) right else left)
 		}
 		val level = follower.process(mono, frames)
 		val fresh = spectrum?.push(mono, frames) == true
@@ -284,6 +291,7 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 		follower?.reset()
 		spectrum?.reset()
 		AudioLevelMeter.clear()
+		ScratchTape.clear()
 	}
 
 	override fun onReset() {

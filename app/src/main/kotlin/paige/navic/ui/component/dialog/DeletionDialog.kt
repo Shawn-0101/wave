@@ -159,9 +159,11 @@ fun DeletionDialog(
 				}
 				Text(
 					stringResource(
-						if (state !is UiState.Error)
-							R.string.info_action_is_permanent
-						else R.string.info_error
+						when {
+							state is UiState.Error -> R.string.info_error
+							target is DeletionTarget.Playlist -> R.string.info_delete_playlist_warning
+							else -> R.string.info_action_is_permanent
+						}
 					)
 				)
 			}

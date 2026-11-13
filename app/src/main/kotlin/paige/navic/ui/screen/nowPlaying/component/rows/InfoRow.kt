@@ -6,6 +6,11 @@
 
 package paige.navic.ui.screen.nowPlaying.component.rows
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +50,6 @@ fun NowPlayingInfoRow(
 	val backStack = LocalNavStack.current
 	val player = koinInject<MediaPlayer>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
-	val song = playerState.currentSong
 	Row(
 		modifier = Modifier
 			.padding(horizontal = 16.dp)
@@ -53,7 +57,17 @@ fun NowPlayingInfoRow(
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(8.dp)
 	) {
-		Column(Modifier.weight(1f)) {
+		// The name fades into the next song's rather than jumping.
+		AnimatedContent(
+			targetState = playerState.currentSong,
+			contentKey = { it?.id },
+			transitionSpec = {
+				fadeIn(tween(350, delayMillis = 150)) togetherWith fadeOut(tween(200))
+			},
+			modifier = Modifier.weight(1f),
+			label = "songInfo"
+		) { song ->
+		Column {
 			song?.let { song ->
 				MarqueeText(
 					text = buildAnnotatedString {
@@ -128,6 +142,7 @@ fun NowPlayingInfoRow(
 					color = MaterialTheme.colorScheme.onSurfaceVariant
 				)
 			}
+		}
 		}
 		Row(
 			horizontalArrangement = Arrangement.spacedBy(10.dp)

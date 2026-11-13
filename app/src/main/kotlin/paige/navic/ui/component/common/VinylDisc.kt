@@ -79,6 +79,7 @@ fun VinylDisc(
 	state: VinylState = remember { VinylState() },
 	armDown: Boolean = false,
 	progress: Float = 0f,
+	recordModifier: Modifier = Modifier,
 	onClick: (() -> Unit)? = null
 ) {
 	val context = LocalContext.current
@@ -101,7 +102,8 @@ fun VinylDisc(
 
 	Box(modifier = modifier.aspectRatio(1f)) {
 	Box(
-		modifier = Modifier
+		// The record can be moved on its own (lifted off and swapped) while the arm stays put.
+		modifier = recordModifier
 			.fillMaxSize()
 			.shadow(12.dp, CircleShape)
 			.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),

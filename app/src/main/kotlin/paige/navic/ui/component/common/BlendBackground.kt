@@ -11,7 +11,10 @@ import paige.navic.playback.exoplayer.impl.playback.AudioLevelMeter
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.State
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,29 +89,6 @@ fun BlendBackground(
 		ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) })
 	}
 
-	val coilPlatformContext = LocalCoilPlatformContext.current
-	val staticImageLoader = koinInject<ImageLoader>(named("static"))
-
-	val sessionManager = koinInject<SessionManager>()
-
-	val model = remember(coverArtId, coilPlatformContext) {
-		ImageRequest.Builder(coilPlatformContext)
-			.disableHardwareIfCucked()
-			.data(coverArtId?.let { sessionManager.getCoverArtUrl(it) })
-			.size(ART_SIZE_PX, ART_SIZE_PX)
-			.memoryCacheKey(coverArtId?.let { "${it}_static_$ART_SIZE_PX" })
-			.diskCacheKey(coverArtId)
-			.diskCachePolicy(CachePolicy.ENABLED)
-			.memoryCachePolicy(CachePolicy.ENABLED)
-			.build()
-	}
-
-	val painter = rememberAsyncImagePainter(
-		model = model,
-		imageLoader = staticImageLoader,
-		contentScale = ContentScale.Crop
-	)
-
 	PlatformLayerComposable(
 		// blur has to wrap the AndroidView, not the content inside it
 		modifier = modifier
@@ -122,6 +102,9 @@ fun BlendBackground(
 			.renderAtScale(RENDER_SCALE)
 			.backwardsCompatibleBlur(BLUR_RADIUS * RENDER_SCALE)
 	) {
+		// The next song's colours fade in over the old ones.
+		Crossfade(targetState = coverArtId, animationSpec = tween(700), label = "blendCover") { cover ->
+		val painter = rememberBlendPainter(cover)
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
@@ -179,6 +162,7 @@ fun BlendBackground(
 				}
 			}
 		}
+		}
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
@@ -186,6 +170,33 @@ fun BlendBackground(
 				.background(Color.Black.copy(alpha = 0.4f))
 		)
 	}
+}
+
+@Composable
+private fun rememberBlendPainter(coverArtId: String?): Painter {
+	val coilPlatformContext = LocalCoilPlatformContext.current
+	val staticImageLoader = koinInject<ImageLoader>(named("static"))
+
+	val sessionManager = koinInject<SessionManager>()
+
+	val model = remember(coverArtId, coilPlatformContext) {
+		ImageRequest.Builder(coilPlatformContext)
+			.disableHardwareIfCucked()
+			.data(coverArtId?.let { sessionManager.getCoverArtUrl(it) })
+			.size(ART_SIZE_PX, ART_SIZE_PX)
+			.memoryCacheKey(coverArtId?.let { "${it}_static_$ART_SIZE_PX" })
+			.diskCacheKey(coverArtId)
+			.diskCachePolicy(CachePolicy.ENABLED)
+			.memoryCachePolicy(CachePolicy.ENABLED)
+			.build()
+	}
+
+	return rememberAsyncImagePainter(
+		model = model,
+		imageLoader = staticImageLoader,
+		contentScale = ContentScale.Crop
+	)
+
 }
 
 /** The music level and intensity, eased frame by frame so motion breathes instead of flickering. */

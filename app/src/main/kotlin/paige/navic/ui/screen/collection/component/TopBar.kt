@@ -30,6 +30,9 @@ import paige.navic.ui.icons.outlined.MoreVert
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.component.sheet.CollectionSheet
+import paige.navic.domain.model.DomainPlaylist
+import paige.navic.ui.component.dialog.DeletionDialog
+import paige.navic.ui.component.dialog.DeletionTarget
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 
@@ -48,6 +51,7 @@ fun CollectionDetailScreenTopBar(
 	refreshCollection: () -> Unit
 ) {
 	var playlistDialogShown by rememberSaveable { mutableStateOf(false) }
+	var deletionShown by rememberSaveable { mutableStateOf(false) }
 	val backStack = LocalNavStack.current
 
 	NestedTopBar(
@@ -80,6 +84,9 @@ fun CollectionDetailScreenTopBar(
 						onPlayNext = onPlayNext,
 						onAddToQueue = onAddToQueue,
 						onAddAllToPlaylist = { playlistDialogShown = true },
+						onDelete = if (collection is DomainPlaylist) {
+							{ deletionShown = true }
+						} else null,
 						onViewArtist =
 							if (collection is DomainAlbum)
 								dropUnlessResumed { backStack.add(Screen.ArtistDetail(collection.artistId)) }
@@ -94,6 +101,13 @@ fun CollectionDetailScreenTopBar(
 				}
 			}
 		}
+	)
+
+	DeletionDialog(
+		target = if (deletionShown && collection is DomainPlaylist) DeletionTarget.Playlist(collection.id) else null,
+		onDismissRequest = { deletionShown = false },
+		// The playlist is gone, so leave its page.
+		onRefresh = { backStack.removeLastOrNull() }
 	)
 
 	if (playlistDialogShown) {

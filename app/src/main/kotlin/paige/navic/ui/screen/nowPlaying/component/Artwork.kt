@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
@@ -40,7 +42,9 @@ fun NowPlayingArtwork(
 	modifier: Modifier = Modifier,
 	onClick: (() -> Unit)?,
 	isLandscape: Boolean,
-	song: DomainSong
+	song: DomainSong,
+	swapping: Boolean = false,
+	recordMotion: GraphicsLayerScope.() -> Unit = {}
 ) {
 	val player = koinInject<MediaPlayer>()
 	val preferenceManager = koinInject<PreferenceManager>()
@@ -49,7 +53,7 @@ fun NowPlayingArtwork(
 	val vinylState = remember { VinylState() }
 	val padding by animateDpAsState(
 		// A record held for a brake pauses the music but shouldn't shrink under the finger.
-		targetValue = if ((playerState.isPaused && !vinylState.held) || playerState.currentSong?.id != song.id)
+		targetValue = if (playerState.isPaused && !vinylState.held)
 			48.dp
 		else 16.dp
 	)
@@ -62,7 +66,8 @@ fun NowPlayingArtwork(
 			.then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
 			.padding(padding)
 		if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) {
-			val isCurrent = playerState.currentSong?.id == song.id
+			// While records are being swapped, neither the old nor the new one is on the platter yet.
+			val isCurrent = playerState.currentSong?.id == song.id && !swapping
 			val context = LocalContext.current
 			val scope = rememberCoroutineScope()
 			VinylDisc(
@@ -71,6 +76,7 @@ fun NowPlayingArtwork(
 				state = vinylState,
 				armDown = isCurrent && (!playerState.isPaused || vinylState.held),
 				progress = if (isCurrent) playerState.progress else 0f,
+				recordModifier = Modifier.graphicsLayer(recordMotion),
 				// The record you can play with is the one on the platter; tap and drag act on it.
 				modifier = if (isCurrent) artworkModifier.vinylDeck(vinylState, player, scope, context) else artworkModifier
 			)
@@ -78,7 +84,7 @@ fun NowPlayingArtwork(
 		}
 		CoverArt(
 			coverArtId = song.coverArtId,
-			modifier = artworkModifier,
+			modifier = artworkModifier.graphicsLayer(recordMotion),
 			shadowElevation = 8.dp,
 			onClick = onClick
 		)

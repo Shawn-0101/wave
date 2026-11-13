@@ -500,6 +500,7 @@
 
 	<string name="info_app_version">Navic %1$s</string>
 	<string name="info_action_is_permanent">This action cannot be undone</string>
+	<string name="info_delete_playlist_warning">This permanently deletes the playlist from your server and cannot be undone. The songs in it are not deleted.</string>
 	<string name="info_error">Something went wrong.</string>
 	<string name="info_error_show">Show details</string>
 	<string name="info_unknown">Unknown</string>

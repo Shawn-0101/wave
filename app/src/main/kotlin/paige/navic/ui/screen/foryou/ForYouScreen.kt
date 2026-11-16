@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,9 @@ fun ForYouScreen() {
 	val viewModel = koinViewModel<ForYouViewModel>()
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	val backStack = LocalNavStack.current
+
+	// Runs again when coming back from ListenBrainz settings, which may have linked the account.
+	LaunchedEffect(Unit) { viewModel.reloadIfStale() }
 
 	Scaffold(
 		topBar = {

@@ -35,6 +35,11 @@ class ForYouViewModel(
 		load()
 	}
 
+	/** Reloads unless recommendations are showing or loading. */
+	fun reloadIfStale() {
+		if (_state.value == ForYouState.NotLinked || _state.value == ForYouState.Failed) load()
+	}
+
 	fun load() {
 		if (repository.user.isEmpty()) {
 			_state.value = ForYouState.NotLinked

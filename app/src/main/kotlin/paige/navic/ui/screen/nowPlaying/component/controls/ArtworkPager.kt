@@ -111,8 +111,8 @@ fun NowPlayingArtworkPager(
 						}
 						val target = state.activeIndex + step
 						if (step != 0 && target in state.activeQueue.indices) {
-							player.playAt(target)
-							if (state.isPaused) player.pause()
+							// Skipping while paused stays paused, like Spotify and Apple Music.
+							player.playAt(target, play = !state.isPaused)
 						}
 					}
 				) { change, amount ->

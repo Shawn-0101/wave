@@ -866,7 +866,8 @@ class MediaPlayer(
 		controller?.clearMediaItems()
 	}
 
-	fun playAt(index: Int) = this@MediaPlayer.launch {
+	/** Jumps to [index] of the active queue; [play] false keeps a paused player paused. */
+	fun playAt(index: Int, play: Boolean = true) = this@MediaPlayer.launch {
 		val state = _uiState.value
 		val normalIndex = if (state.isShuffled) {
 			state.shuffleOrder.getOrNull(index) ?: return@launch
@@ -876,7 +877,7 @@ class MediaPlayer(
 		controller?.let { player ->
 			if (normalIndex in 0 until player.mediaItemCount) {
 				player.seekTo(normalIndex, 0L)
-				player.play()
+				if (play) player.play()
 			}
 		}
 	}

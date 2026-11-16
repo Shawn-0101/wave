@@ -14,7 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -84,11 +84,15 @@ fun NowPlayingScreen() {
 	val songIsStarred by viewModel.songIsStarred.collectAsStateWithLifecycle()
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
 
+	val reaction = preferenceManager.nowPlayingBackgroundReaction
 	val audioMotion = rememberAudioMotion(
-		active = preferenceManager.nowPlayingBackgroundReaction != NowPlayingBackgroundReaction.Off &&
-			!playerState.isPaused
+		// Pulse is only drawn by the Dynamic background; don't run the frame loop for nothing.
+		active = !playerState.isPaused && (reaction == NowPlayingBackgroundReaction.Waves ||
+			(reaction == NowPlayingBackgroundReaction.Pulse &&
+				preferenceManager.nowPlayingBackgroundStyle == NowPlayingBackgroundStyle.Dynamic))
 	)
-	var standbyTouches by remember { mutableIntStateOf(0) }
+	// Uptime of the last touch; a plain array so finger moves don't recompose the player.
+	val lastTouch = remember { longArrayOf(SystemClock.uptimeMillis()) }
 
 	val sheetState = LocalSheetState.current
 	val closeScope = rememberCoroutineScope()
@@ -186,7 +190,10 @@ fun NowPlayingScreen() {
 				}
 				// TODO: figure out why artwork pager unnecessarily resizes when you drag the sheet
 				if (isLandscape) {
-					StandbyEffects(standbyTouches)
+					if (preferenceManager.landscapeStandby && !playerState.isPaused) {
+						// Sheets over the player (queue, speed, menus) take touches we can't see; don't dim under them.
+						StandbyEffects(lastTouch, dimAllowed = currentScreen is Screen.NowPlaying)
+					}
 					Row(
 						modifier = Modifier
 							.fillMaxSize()
@@ -194,7 +201,7 @@ fun NowPlayingScreen() {
 								awaitPointerEventScope {
 									while (true) {
 										awaitPointerEvent(PointerEventPass.Initial)
-										standbyTouches++
+										lastTouch[0] = SystemClock.uptimeMillis()
 									}
 								}
 							}

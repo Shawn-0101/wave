@@ -118,6 +118,8 @@
 	<string name="option_now_playing_background_style_static">Static</string>
 	<string name="option_now_playing_background_style_dynamic">Dynamic</string>
 	<string name="option_accent_colour">Palette accent</string>
+	<string name="option_landscape_standby">Standby in landscape</string>
+	<string name="subtitle_landscape_standby">While music plays in landscape, keep the screen on, hide the system bars and dim after 30 seconds without a touch</string>
 	<string name="option_now_playing_song_info">Show technical song info</string>
 	<string name="option_now_playing_slider_style">Slider style</string>
 	<string name="option_now_playing_slider_style_wave">Wave</string>
@@ -126,7 +128,7 @@
 	<string name="option_artwork_style_cover">Album art</string>
 	<string name="option_artwork_style_vinyl">Vinyl</string>
 	<string name="option_background_reaction">Music reaction</string>
-	<string name="subtitle_background_reaction">How the background moves with the music</string>
+	<string name="subtitle_background_reaction">How the background moves with the music. Pulse needs the Dynamic background</string>
 	<string name="option_background_reaction_off">Off</string>
 	<string name="option_background_reaction_pulse">Pulse</string>
 	<string name="option_background_reaction_waves">Waves</string>

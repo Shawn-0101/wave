@@ -176,7 +176,14 @@ fun SettingsNowPlayingScreen() {
 						checked = preferenceManager.nowPlayingSongInfo,
 						onCheckedChange = { preferenceManager.nowPlayingSongInfo = it },
 						content = { Text(stringResource(R.string.option_now_playing_song_info)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 2)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 3)
+					)
+					SettingsToggleItem(
+						checked = preferenceManager.landscapeStandby,
+						onCheckedChange = { preferenceManager.landscapeStandby = it },
+						content = { Text(stringResource(R.string.option_landscape_standby)) },
+						supportingContent = { Text(stringResource(R.string.subtitle_landscape_standby)) },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 3)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_now_playing_toolbar_position)) },
@@ -184,7 +191,7 @@ fun SettingsNowPlayingScreen() {
 						selectedChoice = preferenceManager.nowPlayingToolbarPosition,
 						onChoiceSelected = { preferenceManager.nowPlayingToolbarPosition = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 2)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 3)
 					)
 				}
 			}

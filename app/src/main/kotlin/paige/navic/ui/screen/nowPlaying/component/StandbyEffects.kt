@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.nowPlaying.component
 
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -16,17 +17,23 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.seconds
 
 private const val DIM_BRIGHTNESS = .05f
 
+private const val DIM_AFTER_MS = 30_000L
+private const val CHECK_EVERY_MS = 250L
+
+/** Whether the standby screen should be dimmed now. */
+internal fun shouldDim(nowMs: Long, lastTouchMs: Long, dimAllowed: Boolean): Boolean =
+	dimAllowed && nowMs - lastTouchMs >= DIM_AFTER_MS
+
 /**
  * Standby for the landscape player: keeps the screen on, hides the system bars, and dims after
- * a while without touches. [touches] changes on every touch, which restores full brightness.
- * The player sheet has its own window above the activity, so everything targets that window.
+ * a while without touches. [lastTouch] holds the uptime of the latest touch; one loop checks it,
+ * so touches don't recompose anything. The player sheet has its own window, so everything targets it.
  */
 @Composable
-fun StandbyEffects(touches: Int) {
+fun StandbyEffects(lastTouch: LongArray, dimAllowed: Boolean) {
 	val view = LocalView.current
 
 	DisposableEffect(view) {
@@ -42,10 +49,17 @@ fun StandbyEffects(touches: Int) {
 		}
 	}
 
-	LaunchedEffect(touches) {
-		view.setWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
-		delay(30.seconds)
-		view.setWindowBrightness(DIM_BRIGHTNESS)
+	LaunchedEffect(dimAllowed) {
+		while (true) {
+			val now = SystemClock.uptimeMillis()
+			// Time spent in another sheet counts as activity, so returning doesn't dim at once.
+			if (!dimAllowed) lastTouch[0] = now
+			view.setWindowBrightness(
+				if (shouldDim(now, lastTouch[0], dimAllowed)) DIM_BRIGHTNESS
+				else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+			)
+			delay(CHECK_EVERY_MS)
+		}
 	}
 }
 

@@ -62,6 +62,9 @@ data class Recommendations(
 	val fromRadio: Boolean = false
 )
 
+/** ListenBrainz answered with a non-success HTTP [status]. */
+class ListenBrainzException(val status: Int) : Exception("ListenBrainz returned $status")
+
 /** [scrobbling] is false when the music server could not be linked for this account. */
 data class ListenBrainzLink(val user: String, val scrobbling: Boolean)
 
@@ -254,8 +257,9 @@ class ListenBrainzRepository(
 		val response = listenBrainz.get(url) {
 			if (token.isNotEmpty()) header(HttpHeaders.Authorization, "Token $token")
 		}
-		check(response.status.isSuccess()) { "ListenBrainz returned ${response.status.value}" }
-		return response.bodyAsText()
+		if (!response.status.isSuccess()) throw ListenBrainzException(response.status.value)
+		// LB answers 204 when it has nothing yet; parsers read "{}" as empty.
+		return response.bodyAsText().ifBlank { "{}" }
 	}
 
 	private suspend fun linkServer(newToken: String): Boolean = runCatching {

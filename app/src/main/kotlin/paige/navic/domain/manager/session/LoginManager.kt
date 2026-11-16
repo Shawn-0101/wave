@@ -30,6 +30,7 @@ import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.sync.SyncCoordinator
+import paige.navic.playback.MediaPlayer
 import paige.navic.ui.core.LoginEvent
 import paige.navic.ui.core.LoginField
 import paige.navic.ui.core.LoginFormState
@@ -43,6 +44,7 @@ class LoginManager(
 	private val syncCoordinator: SyncCoordinator,
 	private val notificationManager: NotificationManager,
 	private val downloadManager: DownloadManager,
+	private val player: MediaPlayer,
 	private val context: Context
 ) {
 	val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -171,7 +173,10 @@ class LoginManager(
 	fun logout() {
 		loginState.value = LoginUiState.Idle
 		syncManager.stopPeriodicSync()
-		downloadManager.cancelAllActiveDownloads()
+		// the old server's queue and downloads would point at songs the next login doesn't have
+		player.pause()
+		player.clearQueue()
+		downloadManager.clearAllDownloads()
 		sessionManager.logout()
 
 		scope.launch {

@@ -24,6 +24,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.repository.SearchRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.ui.core.UiState
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
@@ -111,6 +112,7 @@ class SearchViewModel(
 					songRepository.unstarSong(selection.id)
 				}
 				selectedSongIsStarred.value = starred
+				updateResult(selection.id) { it.copy(starredAt = if (starred) Clock.System.now() else null) }
 			}
 		}
 	}
@@ -121,8 +123,17 @@ class SearchViewModel(
 			runCatching {
 				songRepository.rateSong(selection.id, rating)
 				selectedSongRating.value = rating
+				updateResult(selection.id) { it.copy(userRating = rating.takeIf { r -> r > 0 }) }
 			}
 		}
+	}
+
+	/** Results are a one-off snapshot, so patch the changed song in place. */
+	private fun updateResult(songId: String, transform: (DomainSong) -> DomainSong) {
+		val results = (searchState.value as? UiState.Success)?.data ?: return
+		searchState.value = UiState.Success(
+			results.map { if (it is DomainSong && it.id == songId) transform(it) else it }
+		)
 	}
 
 	fun clearSelectedSong() {

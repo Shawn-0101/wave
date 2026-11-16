@@ -85,6 +85,7 @@ private val DASH_SUFFIX_REGEX = Regex(
 	RegexOption.IGNORE_CASE
 )
 private val VERSION_WORD_REGEX = Regex("""\b(live|remix|acoustic|instrumental|demo|karaoke|unplugged)\b""", RegexOption.IGNORE_CASE)
+private val ARTIST_SPLIT_REGEX = Regex("""\s*(,|&|/|;|\+|\s(with|x|and|vs\.?)\s)\s*""", RegexOption.IGNORE_CASE)
 private val WHITESPACE_REGEX = Regex("""\s+""")
 
 private fun JsonElement?.string(key: String): String? =
@@ -164,6 +165,10 @@ internal fun <T> successesOrThrow(results: List<Result<T>>): List<T> {
 internal fun cleanTitle(title: String): String =
 	title.replace(BRACKET_REGEX, " ").replace(DASH_SUFFIX_REGEX, "").replace(FEAT_REGEX, "")
 		.replace(WHITESPACE_REGEX, " ").trim()
+
+/** The first credited artist of "A feat. B", "A & B", "A, B" and similar credits. */
+internal fun primaryArtist(artist: String): String =
+	cleanTitle(artist).split(ARTIST_SPLIT_REGEX).first().trim()
 
 private fun normalized(text: String): String =
 	Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter { it.isLetterOrDigit() }
@@ -297,10 +302,21 @@ class ListenBrainzRepository(
 		}))
 	}
 
-	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? =
-		searchRepository.search("${track.title} ${track.artist}")
-			.filterIsInstance<DomainSong>()
-			.firstOrNull { isSameTrack(it.title, it.artistName, track) }
+	/**
+	 * The server needs every search word to match, so extra credits or version tags would hide
+	 * the song: search the clean title with the first artist, then the clean title alone (which
+	 * also works against the local database when the server is unreachable).
+	 */
+	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? {
+		val title = cleanTitle(track.title).ifEmpty { track.title }
+		for (query in listOf("$title ${primaryArtist(track.artist)}".trim(), title).distinct()) {
+			searchRepository.search(query)
+				.filterIsInstance<DomainSong>()
+				.firstOrNull { isSameTrack(it.title, it.artistName, track) }
+				?.let { return it }
+		}
+		return null
+	}
 
 	private suspend fun listenBrainzGet(url: String): String {
 		suspend fun fetch() = listenBrainz.get(url) {

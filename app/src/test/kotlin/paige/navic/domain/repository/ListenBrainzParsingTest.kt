@@ -121,4 +121,18 @@ class ListenBrainzParsingTest {
 		assertEquals("Song", cleanTitle("Song - 2011 Remaster"))
 		assertEquals("Part 1 - The Beginning", cleanTitle("Part 1 - The Beginning"))
 	}
+
+	@Test
+	fun picksTheFirstCreditedArtist() {
+		assertEquals("Queen", primaryArtist("Queen & David Bowie"))
+		assertEquals("Röyksopp", primaryArtist("Röyksopp feat. Susanne Sundfør"))
+		assertEquals("A", primaryArtist("A, B"))
+		assertEquals("A", primaryArtist("A x B"))
+		assertEquals("Nujabes", primaryArtist("Nujabes"))
+	}
+
+	@Test
+	fun multiArtistCreditsMatchTheLibraryArtist() {
+		assertTrue(isSameTrack("Under Pressure", "Queen", RecommendedTrack("Under Pressure", "Queen & David Bowie", null, null)))
+	}
 }

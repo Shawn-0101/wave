@@ -31,9 +31,12 @@ class SongListViewModel(
 	reachability: ReachabilityFlow
 ) : SelectableViewModel<DomainSong>() {
 
+	// built-in lists (Most played, Recently added) keep their own fixed sort and never touch the Songs tab's
+	private val persist = initialListType == null && initialFilters == null
+
 	val selectedSorting = MutableStateFlow(initialListType ?: preferenceManager.songSortType)
 
-	val selectedReversed = MutableStateFlow(preferenceManager.songSortReversed)
+	val selectedReversed = MutableStateFlow(persist && preferenceManager.songSortReversed)
 
 	val selectedFilters = MutableStateFlow(
 		initialFilters ?: preferenceManager.songFilters.toDomainFilters()
@@ -64,14 +67,13 @@ class SongListViewModel(
 			} else {
 				repository.unstarSong(selection.id)
 			}
-			refreshSongs(false)
 		}
 	}
 
 	fun starSongs(songIds: Collection<String>) {
 		launch {
+			// no refreshSongs: Room paging updates the rows itself, a new Pager would jump to the top
 			songIds.forEach { repository.starSong(it) }
-			refreshSongs(false)
 		}
 	}
 
@@ -84,13 +86,13 @@ class SongListViewModel(
 
 	fun setSorting(sorting: DomainSongListType) {
 		selectedSorting.value = sorting
-		preferenceManager.songSortType = sorting
+		if (persist) preferenceManager.songSortType = sorting
 		refreshSongs(false)
 	}
 
 	fun setReversed(reversed: Boolean) {
 		selectedReversed.value = reversed
-		preferenceManager.songSortReversed = reversed
+		if (persist) preferenceManager.songSortReversed = reversed
 		refreshSongs(false)
 	}
 
@@ -102,7 +104,7 @@ class SongListViewModel(
 			current + filter
 		}
 		selectedFilters.value = newFilters
-		preferenceManager.songFilters = newFilters.toBitmask()
+		if (persist) preferenceManager.songFilters = newFilters.toBitmask()
 		refreshSongs(false)
 	}
 }

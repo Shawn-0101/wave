@@ -6,25 +6,30 @@
 
 package paige.navic.util.network
 
-import androidx.core.net.toUri
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
+import okhttp3.Request
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.NetworkStatus
+import paige.navic.ui.util.AddressUtil
 import paige.navic.util.TTLLruCache
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
+/**
+ * Caches DNS lookups and, for the configured server only, switches requests to the first
+ * alternate address that answers as a Subsonic server. The alternate's own scheme and port are
+ * used; the configured server address is never rewritten to another scheme.
+ */
 class NavicDnsResolver(
 	val preferenceManager: PreferenceManager,
 	val settings: Settings,
@@ -36,7 +41,13 @@ class NavicDnsResolver(
 			defaultTtlMillis = TimeUnit.MINUTES.toMillis(5)
 		)
 		val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+		val PROBE_TTL_MS = TimeUnit.MINUTES.toMillis(5)
 	}
+
+	private val lock = Any()
+	private var chosenKey: List<String>? = null
+	private var chosenAlternate: HttpUrl? = null
+	private var chosenAt = 0L
 
 	init {
 		scope.launch {
@@ -48,87 +59,97 @@ class NavicDnsResolver(
 		}
 	}
 
-	/* shorthand for invalidating the lookup cache */
-	fun invalidate() = lookupCache.clear()
+	/* clears cached lookups and the chosen alternate, e.g. after a network or settings change */
+	fun invalidate() {
+		lookupCache.clear()
+		synchronized(lock) { chosenKey = null }
+	}
+
+	/** The configured server and its alternates, the only hosts "Ignore SSL certificates" covers. */
+	fun isServerHost(host: String?): Boolean {
+		if (host == null) return false
+		val server = settings.getStringOrNull("instanceUrl")?.toHttpUrlOrNull() ?: return false
+		return host.equals(server.host, ignoreCase = true) ||
+			preferenceManager.alternateServerAddresses.any {
+				parseAlternate(it, server)?.host.equals(host, ignoreCase = true)
+			}
+	}
 
 	override fun lookup(hostname: String): List<InetAddress> {
-		val fromCache = lookupCache.get(hostname)
-		if (fromCache == null) {
-			val toCache = resolve(hostname)
-			lookupCache.put(hostname, toCache)
-			return toCache
-		}
-		return fromCache
+		lookupCache.get(hostname)?.let { return it }
+		return Dns.SYSTEM.lookup(hostname).also { lookupCache.put(hostname, it) }
 	}
-
-	fun resolve(hostname: String): List<InetAddress> {
-		val serverDomain = settings.getStringOrNull("instanceUrl")?.toUri()?.host
-		val systemAddresses = Dns.SYSTEM.lookup(hostname)
-		if (hostname != serverDomain) return systemAddresses
-		val alternates = hosts.mapNotNull {
-			runCatching {
-				InetAddress.getByName(it)
-			}.getOrNull()
-		}
-
-		return (systemAddresses + alternates).sortedByDescending { it.isLocalOrPrivate() }
-	}
-
-	private val addresses: List<String>
-		get() = preferenceManager.alternateServerAddresses
-
-	private val hosts: List<String>
-		get() = addresses.map { it.extractHost() }
-
-	private val hostMap: Map<String, String>
-		get() = hosts.zip(addresses).toMap()
 
 	val requestInterceptor: Interceptor
 		get() = Interceptor { chain ->
-			var request = chain.request()
-			val host = request.url.host
+			val request = chain.request()
+			val server = settings.getStringOrNull("instanceUrl")?.toHttpUrlOrNull()
+			val alternates = preferenceManager.alternateServerAddresses
+			if (server == null || alternates.isEmpty() ||
+				request.url.host != server.host || request.url.port != server.port
+			) {
+				return@Interceptor chain.proceed(request)
+			}
 
-			val lookupResult = runBlocking {
-				withContext(Dispatchers.IO) {
-					try {
-						this@NavicDnsResolver.lookup(host)
-					} catch (_: Exception) {
-						emptyList()
-					}
+			val alternate = synchronized(lock) {
+				val key = alternates + server.toString()
+				val now = System.currentTimeMillis()
+				if (key != chosenKey || now - chosenAt > PROBE_TTL_MS) {
+					// probe without credentials, so a stranger's device on the same IP learns nothing
+					chosenAlternate = alternates.asSequence()
+						.mapNotNull { parseAlternate(it, server) }
+						.firstOrNull { alt ->
+							runCatching {
+								chain.withConnectTimeout(1, TimeUnit.SECONDS)
+									.withReadTimeout(2, TimeUnit.SECONDS)
+									.proceed(Request.Builder().url(pingUrl(alt)).build())
+									.use { it.body.string().contains("subsonic-response") }
+							}.getOrDefault(false)
+						}
+					chosenKey = key
+					chosenAt = now
 				}
+				chosenAlternate
 			}
 
-			val localResolution = lookupResult.firstOrNull { it.isLocalOrPrivate() }
-			val localHost = hostMap[localResolution?.hostAddress]
-
-			val scheme = localHost?.extractScheme() ?: "http"
-			val port = localHost?.extractPort()
-
-			val newUrl = request.url.newBuilder().build(scheme, port)
-
-			if (localResolution != null) {
-				request = request.newBuilder().url(newUrl).build()
+			if (alternate == null) {
+				chain.proceed(request)
+			} else {
+				chain.proceed(request.newBuilder().url(rewriteToAlternate(request.url, server, alternate)).build())
 			}
-
-			chain.proceed(request)
 		}
+}
 
-	private fun HttpUrl.Builder.build(scheme: String, port: Int? = null): HttpUrl {
-		this.scheme(scheme)
-		if (port != null) {
-			this.port(port)
-		}
-
-		return this.build()
+/** Bare private IPs default to http (LAN servers); other bare entries keep the server's scheme. */
+fun parseAlternate(entry: String, server: HttpUrl): HttpUrl? {
+	val trimmed = entry.trim().trimEnd('/')
+	if (trimmed.isEmpty()) return null
+	val withScheme = if (trimmed.contains("://")) trimmed else {
+		val host = "http://$trimmed".toHttpUrlOrNull()?.host ?: return null
+		val scheme = if (AddressUtil.isPrivateIpLiteral(host)) "http" else server.scheme
+		"$scheme://$trimmed"
 	}
+	return withScheme.toHttpUrlOrNull()
+}
 
-	private fun String.extractScheme(): String? = this.substringBefore("://")
-		.lowercase()
-		.takeIf { it.isNotBlank() && this != it }
+fun pingUrl(alternate: HttpUrl): HttpUrl = alternate.newBuilder()
+	.addPathSegments("rest/ping.view")
+	.addQueryParameter("f", "json")
+	.build()
 
-	private fun String.extractHost(): String = this.substringAfter("://").substringBefore(":")
-
-	private fun String.extractPort(): Int? = this.substringAfterLast(":").toIntOrNull()
+/** Moves [request] from the configured server to [alternate], swapping the server's base path for the alternate's. */
+fun rewriteToAlternate(request: HttpUrl, server: HttpUrl, alternate: HttpUrl): HttpUrl {
+	val serverPath = server.encodedPath.trimEnd('/')
+	val rest = request.encodedPath.let {
+		if (serverPath.isNotEmpty() && it.startsWith(serverPath)) it.removePrefix(serverPath) else it
+	}
+	val path = (alternate.encodedPath.trimEnd('/') + rest).ifEmpty { "/" }
+	return request.newBuilder()
+		.scheme(alternate.scheme)
+		.host(alternate.host)
+		.port(alternate.port)
+		.encodedPath(path)
+		.build()
 }
 
 fun InetAddress.isLocalOrPrivate(): Boolean {

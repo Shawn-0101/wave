@@ -10,6 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import paige.navic.domain.repository.SongRepository
@@ -27,10 +29,11 @@ class NowPlayingViewModel(
 
 	init {
 		viewModelScope.launch {
-			player.uiState.collect { state ->
-				state.currentSong?.let { song ->
-					songIsStarred.value = songRepository.isSongStarred(song.id)
-					songRating.value = songRepository.getSongRating(song.id)
+			// Reload only on a new song: the 200 ms progress ticks would undo a fresh tap.
+			player.uiState.map { it.currentSong?.id }.distinctUntilChanged().collect { id ->
+				id?.let {
+					songIsStarred.value = songRepository.isSongStarred(it)
+					songRating.value = songRepository.getSongRating(it)
 				}
 			}
 		}

@@ -90,7 +90,6 @@ fun LoginScreenContent(innerPadding: PaddingValues) {
 	val permissionManager = koinInject<PermissionManager>()
 	val loginScope = rememberCoroutineScope()
 	var localNetworkDenied by rememberSaveable { mutableStateOf(false) }
-	var notificationsDenied by rememberSaveable { mutableStateOf(false) }
 
 	val login: () -> Unit = {
 		loginScope.launch {
@@ -100,10 +99,8 @@ fun LoginScreenContent(innerPadding: PaddingValues) {
 					return@launch
 				}
 			}
-			if (!permissionManager.requestNotificationsPermission()) {
-				notificationsDenied = true
-				return@launch
-			}
+			// notifications are optional: ask, then log in whatever the answer
+			permissionManager.requestNotificationsPermission()
 			viewModel.login()
 		}
 	}
@@ -119,6 +116,14 @@ fun LoginScreenContent(innerPadding: PaddingValues) {
 				LoginEvent.InvalidCredentials -> {
 					snackBarState.showSnackbar(
 						resources.getString(R.string.info_incorrect_credentials)
+					)
+				}
+
+				LoginEvent.InvalidAddress -> {
+					haptics.performHapticFeedback(HapticFeedbackType.Reject)
+					instanceFocusRequester.requestFocus()
+					snackBarState.showSnackbar(
+						resources.getString(R.string.info_invalid_server_address)
 					)
 				}
 
@@ -245,27 +250,6 @@ fun LoginScreenContent(innerPadding: PaddingValues) {
 					modifier = Modifier.fillMaxWidth(),
 					onClick = {
 						localNetworkDenied = false
-						permissionManager.openPermissionsSettings()
-					},
-					shapes = SegmentedListButtonDefaults.shapes(index = 0, count = 1)
-				) {
-					Text(stringResource(R.string.action_open_settings))
-				}
-			}
-		)
-	}
-
-	if (notificationsDenied) {
-		FormDialog(
-			onDismissRequest = { notificationsDenied = false },
-			icon = { Icon(Icons.Outlined.Error, null) },
-			title = { Text(stringResource(R.string.notice_notifications_denied)) },
-			content = { Text(stringResource(R.string.subtitle_notifications_denied)) },
-			buttons = {
-				SegmentedListButton(
-					modifier = Modifier.fillMaxWidth(),
-					onClick = {
-						notificationsDenied = false
 						permissionManager.openPermissionsSettings()
 					},
 					shapes = SegmentedListButtonDefaults.shapes(index = 0, count = 1)

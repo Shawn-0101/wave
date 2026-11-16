@@ -74,8 +74,10 @@ import paige.navic.di.LocalSharedTransitionScope
 import paige.navic.di.LocalSizeClass
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.manager.session.LoginManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
+import paige.navic.ui.core.LoginUiState
 import paige.navic.domain.manager.ui.BottomBarScrollManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.ExplicitContentPlayback
@@ -155,6 +157,7 @@ fun App() {
 	val preferenceManager = koinInject<PreferenceManager>()
 
 	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
+	val loginState by koinInject<LoginManager>().loginState.collectAsStateWithLifecycle()
 	val backStack = rememberNavBackStack(
 		config, if (sessionState is SessionState.Unauthenticated) {
 			Screen.Login
@@ -163,14 +166,16 @@ fun App() {
 		}
 	)
 
-	LaunchedEffect(sessionState) {
+	// while the login screen runs the first sync it navigates itself on LoginEvent.Success
+	val loginBusy = loginState is LoginUiState.Loading || loginState is LoginUiState.Syncing
+	LaunchedEffect(sessionState, loginBusy) {
 		when (sessionState) {
 			is SessionState.Unauthenticated if backStack.lastOrNull() != Screen.Login -> {
 				backStack.clear()
 				backStack.add(Screen.Login)
 			}
 
-			is SessionState.Authenticated if backStack.lastOrNull() == Screen.Login -> {
+			is SessionState.Authenticated if backStack.lastOrNull() == Screen.Login && !loginBusy -> {
 				backStack.clear()
 				backStack.add(Screen.Library())
 			}

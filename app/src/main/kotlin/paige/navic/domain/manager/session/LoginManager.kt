@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import dev.zt64.subsonic.api.model.SubsonicErrorCode
 import dev.zt64.subsonic.api.model.SubsonicException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -28,6 +29,8 @@ import kotlinx.coroutines.withContext
 import paige.navic.R
 import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
+import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.sync.SyncCoordinator
 import paige.navic.ui.core.LoginEvent
@@ -35,6 +38,8 @@ import paige.navic.ui.core.LoginField
 import paige.navic.ui.core.LoginFormState
 import paige.navic.ui.core.LoginUiState
 import paige.navic.ui.util.AddressUtil
+import paige.navic.util.Logger
+import java.net.UnknownHostException
 
 class LoginManager(
 	private val repository: DbRepository,
@@ -43,8 +48,14 @@ class LoginManager(
 	private val syncCoordinator: SyncCoordinator,
 	private val notificationManager: NotificationManager,
 	private val downloadManager: DownloadManager,
+	private val preferenceManager: PreferenceManager,
+	private val snackBarManager: SnackBarManager,
 	private val context: Context
 ) {
+	private companion object {
+		const val TAG = "LoginManager"
+	}
+
 	val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val mainScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
@@ -91,12 +102,12 @@ class LoginManager(
 	fun login() {
 		validationShown.value = true
 
-		val url = instanceState.text.toString().trim().removeSuffix("/")
-		val username = usernameState.text.toString()
+		val rawUrl = instanceState.text.toString()
+		val username = usernameState.text.toString().trim()
 		val password = passwordState.text.toString()
 
 		val invalidField = when {
-			url.isBlank() -> LoginField.Instance
+			rawUrl.isBlank() -> LoginField.Instance
 			username.isBlank() -> LoginField.Username
 			password.isBlank() -> LoginField.Password
 			else -> null
@@ -107,18 +118,24 @@ class LoginManager(
 			return
 		}
 
+		val normalizedUrl = AddressUtil.normalizeServerUrl(rawUrl)
+		if (normalizedUrl == null) {
+			_events.tryEmit(LoginEvent.InvalidAddress)
+			return
+		}
+
 		scope.launch {
 			loginState.value = LoginUiState.Loading
 
 			try {
-				val normalizedUrl = if (url.startsWith("https://") || url.startsWith("http://")) {
-					url
-				} else {
-					"https://$url"
-				}
-
+				// a logout wipe still in flight would delete what this login syncs
+				wipeJob?.join()
 				try {
 					sessionManager.login(normalizedUrl, username, password)
+				} catch (_: UnknownHostException) {
+					loginState.value = LoginUiState.Idle
+					_events.tryEmit(LoginEvent.InvalidAddress)
+					return@launch
 				} catch (e: SubsonicException) {
 					if (e.code != SubsonicErrorCode.WRONG_USERNAME_OR_PASSWORD) {
 						throw e
@@ -146,12 +163,13 @@ class LoginManager(
 					notificationManager.cancelNotification(NotificationIds.SYNC_LIBRARY)
 				}
 
-				result.onSuccess {
-					loginState.value = LoginUiState.Success
-					_events.tryEmit(LoginEvent.Success)
-				}.onFailure { e ->
-					loginState.value = LoginUiState.Error(e as? Exception ?: Exception(e))
+				// signed in either way; a failed first sync is reported instead of leaving silently
+				result.onFailure { e ->
+					Logger.e(TAG, "Initial sync failed", e)
+					snackBarManager.notify(R.string.notice_initial_sync_failed)
 				}
+				loginState.value = LoginUiState.Success
+				_events.tryEmit(LoginEvent.Success)
 
 			} catch (e: Exception) {
 				loginState.value = LoginUiState.Error(e)
@@ -168,16 +186,21 @@ class LoginManager(
 		return context.getString(id)
 	}
 
+	private var wipeJob: Job? = null
+
 	fun logout() {
 		loginState.value = LoginUiState.Idle
+		passwordState.edit { replace(0, length, "") }
 		syncManager.stopPeriodicSync()
 		downloadManager.cancelAllActiveDownloads()
 		sessionManager.logout()
 
-		scope.launch {
+		wipeJob = scope.launch {
 			syncManager.stopPeriodicSyncAndWait()
 			syncCoordinator.awaitIdle()
 			repository.removeEverything()
+			// otherwise the next login's periodic worker thinks it synced recently
+			preferenceManager.lastFullSyncTime = 0
 		}
 	}
 }

@@ -81,6 +81,7 @@ fun SettingsNowPlayingScreen() {
 						checked = preferenceManager.swipeToSkip,
 						onCheckedChange = { preferenceManager.swipeToSkip = it },
 						content = { Text(stringResource(R.string.option_swipe_to_skip)) },
+						supportingContent = { Text(stringResource(R.string.subtitle_swipe_to_skip)) },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 6)
 					)
 					SettingsChoiceItem(

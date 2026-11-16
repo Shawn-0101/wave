@@ -77,4 +77,18 @@ interface DownloadDao {
 		WHERE s.belongsToAlbumId = :albumId AND d.songId IS NULL
 	""")
 	suspend fun countUndownloadedAlbumSongs(albumId: String): Int
+
+	/** Marks a download finished only if it is still queued; returns 0 if it was cancelled meanwhile. */
+	@Query("""
+		UPDATE DownloadEntity SET status = 'DOWNLOADED', progress = 1, filePath = :filePath,
+			fileSize = :fileSize, isOriginal = :isOriginal, mimeType = :mimeType
+		WHERE songId = :songId AND status = 'DOWNLOADING'
+	""")
+	suspend fun completeDownload(
+		songId: String,
+		filePath: String,
+		fileSize: Long,
+		isOriginal: Boolean,
+		mimeType: String?
+	): Int
 }

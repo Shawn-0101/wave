@@ -242,7 +242,12 @@ fun CollectionDetailScreenSongRow(
 					if (download != null && !isCurrentTrack) {
 						when (download.status) {
 							DownloadStatus.DOWNLOADING -> {
-								CircularProgressIndicator(
+								// -1 = unknown size (transcoded stream)
+								if (download.progress < 0f) CircularProgressIndicator(
+									modifier = Modifier.size(16.dp),
+									strokeWidth = 2.dp
+								)
+								else CircularProgressIndicator(
 									progress = { download.progress },
 									modifier = Modifier.size(16.dp),
 									strokeWidth = 2.dp

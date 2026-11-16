@@ -192,6 +192,7 @@ class DownloadProcessor(
 		onProgress: (suspend (Float) -> Unit)?
 	) {
 		var lastProgress = 0f
+		var lastCheckedBytes = 0L
 
 		val bitrate = if (preferenceManager.isAdvancedDownloadTranscodingActive) {
 			preferenceManager.customDownloadMaxBitrate
@@ -226,12 +227,20 @@ class DownloadProcessor(
 		) {
 			method = HttpMethod.Get
 			onDownload { bytesSentTotal, contentLength ->
+				// transcoded streams have no length: report -1 (indeterminate) and check
+				// for cancellation every 256 KB instead of every 1 %
 				val progress = contentLength
 					?.let { (bytesSentTotal.toDouble() / it).toFloat() }
-					?: Float.MAX_VALUE
+					?: -1f
+				val due = if (progress < 0f) {
+					bytesSentTotal - lastCheckedBytes >= 256 * 1024
+				} else {
+					progress - lastProgress >= 0.01f || progress == 1f
+				}
 
-				if (progress - lastProgress >= 0.01f || progress == 1f) {
+				if (due) {
 					lastProgress = progress
+					lastCheckedBytes = bytesSentTotal
 					requireQueued(song.id)
 					Logger.i("DownloadProcessor", "downloading ${song.id} $progress")
 
@@ -260,17 +269,18 @@ class DownloadProcessor(
 				throw IllegalStateException("Could not move download into place for ${song.id}")
 			}
 
-			downloadDao.insertDownload(
-				DownloadEntity(
-					song.id,
-					DownloadStatus.DOWNLOADED,
-					1f,
-					finalPath,
-					storageManager.getFileSize(finalPath),
-					isOriginal,
-					mimeType
-				)
+			// check-and-set in one statement: a cancel between requireQueued and here must win
+			val stored = downloadDao.completeDownload(
+				song.id,
+				finalPath,
+				storageManager.getFileSize(finalPath),
+				isOriginal,
+				mimeType
 			)
+			if (stored == 0) {
+				storageManager.deleteFile(finalPath)
+				throw DownloadCancelledException()
+			}
 		} catch (e: Exception) {
 			storageManager.deleteTempFile(finalPath)
 			throw e

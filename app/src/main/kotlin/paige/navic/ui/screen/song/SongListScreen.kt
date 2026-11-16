@@ -12,6 +12,8 @@ import paige.navic.ui.icons.outlined.PlaylistAdd
 import paige.navic.ui.icons.outlined.MoreVert
 import paige.navic.ui.icons.outlined.Close
 import paige.navic.ui.icons.Icons
+import paige.navic.ui.icons.filled.Play
+import paige.navic.ui.icons.outlined.Shuffle
 import kotlinx.collections.immutable.toPersistentList
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -153,6 +155,12 @@ fun SongListScreen(
 	}
 
 	val sortActions: @Composable RowScope.() -> Unit = {
+		IconButton(onClick = { viewModel.playAll(player, shuffle = false) }) {
+			Icon(Icons.Filled.Play, stringResource(R.string.action_play))
+		}
+		IconButton(onClick = { viewModel.playAll(player, shuffle = true) }) {
+			Icon(Icons.Outlined.Shuffle, stringResource(R.string.action_shuffle))
+		}
 		SongListScreenSortButton(
 			nested = nested,
 			selectedSorting = selectedSorting,

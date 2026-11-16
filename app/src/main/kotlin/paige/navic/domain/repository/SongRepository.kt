@@ -73,6 +73,18 @@ class SongRepository(
 		}
 	}
 
+	/** Every song in this list, in the list's order, for Play and Shuffle. */
+	suspend fun getAllSongs(
+		listType: DomainSongListType,
+		reversed: Boolean,
+		filters: Set<DomainFilter>
+	): List<DomainSong> {
+		val ids = songDao.getSongIdsByQuery(listType.toSqlQuery(reversed, filters, idsOnly = true))
+		// chunked: SQLite caps how many ? parameters one IN list may bind
+		val byId = ids.chunked(900).flatMap { songDao.getSongsByIds(it) }.associateBy { it.songId }
+		return ids.mapNotNull { byId[it]?.toDomainModel() }
+	}
+
 	suspend fun isSongStarred(songId: String) = songDao.isSongStarred(songId)
 	suspend fun getSongRating(songId: String) = songDao.getSongRating(songId) ?: 0
 	suspend fun starSong(songId: String) {

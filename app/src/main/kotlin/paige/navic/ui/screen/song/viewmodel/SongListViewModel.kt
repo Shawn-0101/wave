@@ -19,6 +19,7 @@ import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.toBitmask
 import paige.navic.domain.model.toDomainFilters
 import paige.navic.domain.repository.SongRepository
+import paige.navic.playback.MediaPlayer
 import paige.navic.ui.viewmodel.SelectableViewModel
 
 
@@ -57,6 +58,11 @@ class SongListViewModel(
 			selectedReversed.value,
 			selectedFilters.value
 		).cachedIn(viewModelScope)
+	}
+
+	fun playAll(player: MediaPlayer, shuffle: Boolean) = launch {
+		val songs = repository.getAllSongs(selectedSorting.value, selectedReversed.value, selectedFilters.value)
+		if (songs.isNotEmpty()) player.playNow(if (shuffle) songs.shuffled() else songs)
 	}
 
 	fun starSong(isStarred: Boolean) {

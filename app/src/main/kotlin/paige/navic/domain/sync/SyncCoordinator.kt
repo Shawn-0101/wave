@@ -45,7 +45,8 @@ class SyncCoordinator(
 
 		val actionResult = actionProcessor.processPending()
 
-		if (!isFullSyncDue(force)) {
+		// a full pull would overwrite the queued changes that just failed to send
+		if (actionResult.isFailure || !isFullSyncDue(force)) {
 			return@withLock actionResult
 		}
 

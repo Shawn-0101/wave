@@ -52,14 +52,13 @@ class CollectionRepository(
 				val album = sessionManager.api.getAlbum(collection.id)
 				songDao.updateSongsByAlbumId(album.id, album.songs.map { it.toEntity() })
 				albumDao.insertAlbum(album.toEntity())
-				albumDao.getAlbumById(collectionId)
+				dbRepository.reapplyPendingActions()
 			}
 
 			is DomainPlaylist -> {
 				val playlist = sessionManager.api.getPlaylist(collection.id)
 				playlistDao.insertPlaylist(playlist.toEntity())
 				dbRepository.syncPlaylistSongs(collection.id)
-				playlistDao.getPlaylistById(collectionId)
 			}
 		}
 		return getLocalData(collectionId)

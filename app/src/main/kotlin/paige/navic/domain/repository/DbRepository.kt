@@ -33,6 +33,7 @@ import paige.navic.database.entity.ArtistEntity
 import paige.navic.database.entity.PlaylistEntity
 import paige.navic.database.entity.PlaylistSongCrossRef
 import paige.navic.database.entity.SongEntity
+import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
 import paige.navic.domain.manager.session.SessionManager
@@ -142,6 +143,7 @@ class DbRepository(
 
 			albumDao.deleteObsoleteAlbums(validAlbumIds)
 			songDao.deleteObsoleteSongs(validSongIds)
+			reapplyPendingActions()
 
 			progressCallback(1.0f, R.string.info_syncing_finished)
 		}
@@ -268,7 +270,12 @@ class DbRepository(
 	}
 
 	suspend fun syncPlaylists(): Result<List<PlaylistEntity>> = runDbOp {
-		val remotePlaylists = sessionManager.api.getPlaylists()
+		val pendingDeletes = syncDao.getPendingActions()
+			.filter { it.actionType == SyncActionType.DELETE_PLAYLIST }
+			.map { it.itemId }
+			.toSet()
+		// a playlist deleted here but not yet on the server must not come back
+		val remotePlaylists = sessionManager.api.getPlaylists().filter { it.id !in pendingDeletes }
 		val playlistEntities = remotePlaylists.map { it.toEntity() }
 		val validPlaylistIds = playlistEntities.map { it.playlistId }.toSet()
 
@@ -315,8 +322,34 @@ class DbRepository(
 			playlistDao.deletePlaylistSongCrossRefs(playlistId)
 		}
 
+		reapplyPendingActions()
 		Logger.i("DbRepository", "- Playlist [$playlistId] synced: ${songEntities.size} songs")
 		songIds
+	}
+
+	/**
+	 * Server rows overwrite local stars, ratings and deletes that are still queued;
+	 * put those queued changes back on top so the UI keeps showing what the user did.
+	 */
+	suspend fun reapplyPendingActions() {
+		for (action in syncDao.getPendingActions()) {
+			val id = action.itemId
+			when (action.actionType) {
+				SyncActionType.STAR, SyncActionType.UNSTAR -> {
+					val at = action.time.takeIf { action.actionType == SyncActionType.STAR }
+					songDao.updateSongStarredAt(id, at)
+					albumDao.updateAlbumStarredAt(id, at)
+					artistDao.updateArtistStarredAt(id, at)
+				}
+				SyncActionType.DELETE_PLAYLIST -> playlistDao.deletePlaylist(id)
+				SyncActionType.SCROBBLE -> Unit
+				else -> {
+					val rating = action.actionType.name.removePrefix("STAR_").toInt().takeIf { it > 0 }
+					songDao.updateSongRating(id, rating)
+					albumDao.updateAlbumRating(id, rating)
+				}
+			}
+		}
 	}
 
 	suspend fun syncGenres(): Result<Unit> = runDbOp {

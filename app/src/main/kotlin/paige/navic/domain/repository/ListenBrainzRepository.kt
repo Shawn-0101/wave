@@ -39,6 +39,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import paige.navic.database.dao.SongDao
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.NavidromeSession
 import paige.navic.domain.model.DomainSong
@@ -204,7 +205,8 @@ class ListenBrainzRepository(
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
 	private val dnsResolver: NavicDnsResolver,
-	private val searchRepository: SearchRepository
+	private val searchRepository: SearchRepository,
+	private val songDao: SongDao
 ) {
 	// No custom headers here: those are meant for the music server, not a third party.
 	// Rebuilt when the proxy setting changes. The old client is left open: a request may still use it.
@@ -324,11 +326,15 @@ class ListenBrainzRepository(
 
 	/** LB Radio for the artists played most on the server, or random ones if nothing is played yet. */
 	private suspend fun radioTracks(): List<RecommendedTrack> {
-		val albums = sessionManager.api.getAlbumsID3(ApiAlbumListType.Frequent, 30)
-			.ifEmpty { sessionManager.api.getAlbumsID3(ApiAlbumListType.Random, 30) }
+		// With the server unreachable, seed from songs cached locally; matching then uses the local DB.
+		val artists = attempt {
+			sessionManager.api.getAlbumsID3(ApiAlbumListType.Frequent, 30)
+				.ifEmpty { sessionManager.api.getAlbumsID3(ApiAlbumListType.Random, 30) }
+				.map { it.artistName }
+		}.getOrElse { songDao.getRandomSongsList(30).map { it.artistName } }
 		// Compilations credit "Various Artists", which wastes a seed.
-		val seeds = albums.mapNotNull { album ->
-			album.artistName?.takeIf { it.isNotBlank() && !it.trim().equals("Various Artists", ignoreCase = true) }
+		val seeds = artists.mapNotNull { name ->
+			name?.takeIf { it.isNotBlank() && !it.trim().equals("Various Artists", ignoreCase = true) }
 		}
 			.distinct()
 			.take(RADIO_SEED_ARTISTS)

@@ -46,6 +46,7 @@ import paige.navic.util.getEncryptedString
 import paige.navic.util.insertEncryptedString
 import paige.navic.util.network.NavicDnsResolver
 import paige.navic.util.network.createHttpClient
+import paige.navic.util.network.getProxyUrlOrNull
 import java.text.Normalizer
 import kotlin.time.Duration.Companion.seconds
 
@@ -206,9 +207,15 @@ class ListenBrainzRepository(
 	private val searchRepository: SearchRepository
 ) {
 	// No custom headers here: those are meant for the music server, not a third party.
-	private val listenBrainz: HttpClient by lazy {
-		createHttpClient(proxyUrl = preferenceManager.proxyUrl, dnsResolver = dnsResolver)
-	}
+	// Rebuilt when the proxy setting changes. The old client is left open: a request may still use it.
+	private var client: Pair<String, HttpClient>? = null
+	private val listenBrainz: HttpClient
+		@Synchronized get() {
+			val proxy = preferenceManager.proxyUrl
+			client?.let { (clientProxy, existing) -> if (clientProxy == proxy) return existing }
+			return createHttpClient(proxyUrl = proxy.getProxyUrlOrNull(), dnsResolver = dnsResolver)
+				.also { client = proxy to it }
+		}
 
 	var user: String
 		get() = settings.getString("listenBrainzUser", "")

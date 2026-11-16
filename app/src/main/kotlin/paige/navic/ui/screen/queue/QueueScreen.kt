@@ -182,6 +182,8 @@ fun QueueScreen() {
 					onPlay = { index ->
 						if (currentIndex != index) {
 							player.playAt(index)
+						} else if (playerState.isPaused) {
+							player.resume()
 						}
 					},
 					onRemove = { index ->
@@ -309,9 +311,7 @@ private class QueueRecyclerAdapter : RecyclerView.Adapter<QueueRecyclerAdapter.V
 	private var touchHelper: ItemTouchHelper? = null
 	var shouldScrollToCurrentIndex = false
 
-	init {
-		setHasStableIds(true)
-	}
+	// No stable IDs: the queue may hold the same song twice, and two rows with one ID crash RecyclerView.
 
 	val touchCallback = object : ItemTouchHelper.SimpleCallback(
 		ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0
@@ -394,9 +394,6 @@ private class QueueRecyclerAdapter : RecyclerView.Adapter<QueueRecyclerAdapter.V
 	}
 
 	override fun getItemCount() = if (queue.isEmpty()) 1 else queue.size
-
-	override fun getItemId(position: Int) =
-		if (queue.isEmpty()) 0L else queue[position].id.hashCode().toLong()
 
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
 		val composeView = ComposeView(parent.context)

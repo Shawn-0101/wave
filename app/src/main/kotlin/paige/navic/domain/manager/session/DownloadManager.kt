@@ -158,7 +158,10 @@ class DownloadManager(
 	private suspend fun enqueueSongs(songIds: List<String>): Int {
 		if (songIds.isEmpty()) return 0
 
-		val existing = downloadDao.getActiveOrCompletedDownloadIds(songIds).toSet()
+		// chunked: one IN (...) with every library id overflows SQLite's parameter limit
+		val existing = songIds.chunked(900)
+			.flatMap { downloadDao.getActiveOrCompletedDownloadIds(it) }
+			.toSet()
 
 		val newIds = songIds
 			.distinct()

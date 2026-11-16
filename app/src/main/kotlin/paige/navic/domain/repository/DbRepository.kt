@@ -126,19 +126,20 @@ class DbRepository(
 			if (totalPlaylists > 0) {
 				val completedPlaylists = AtomicInt(0)
 
-				playlists.map { playlist ->
+				// each task returns its ids; merged here on one thread (the set isn't thread-safe)
+				validSongIds += playlists.map { playlist ->
 					async {
 						concurrentRequestLimit.withPermit {
 							val playlistSongIds =
 								syncPlaylistSongs(playlist.playlistId).getOrThrow()
-							validSongIds.addAll(playlistSongIds)
 
 							val done = completedPlaylists.incrementAndGet()
 							val globalProgress = 0.75f + (0.25f * (done.toFloat() / totalPlaylists))
 							progressCallback(globalProgress, R.string.info_syncing_playlists)
+							playlistSongIds
 						}
 					}
-				}.awaitAll()
+				}.awaitAll().flatten()
 			}
 
 			albumDao.deleteObsoleteAlbums(validAlbumIds)

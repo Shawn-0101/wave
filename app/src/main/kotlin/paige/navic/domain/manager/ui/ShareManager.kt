@@ -21,6 +21,16 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
+/** Titles like "AC/DC" or very long names would make an invalid path; keep the extension. */
+internal fun safeFileName(name: String): String {
+	val ext = name.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.length <= 5 }
+	val base = (if (ext != null) name.dropLast(ext.length + 1) else name)
+		.replace(Regex("""[/\\:*?"<>|\p{Cntrl}]"""), "_")
+		.take(100)
+		.ifBlank { "image" }
+	return if (ext != null) "$base.$ext" else base
+}
+
 class ShareManager(
 	private val context: Context
 ) {
@@ -31,7 +41,7 @@ class ShareManager(
 
 		val imageFolder = File(context.cacheDir, "shared_images")
 		imageFolder.mkdirs()
-		val file = File(imageFolder, fileName)
+		val file = File(imageFolder, safeFileName(fileName))
 
 		try {
 			withContext(dispatcher) {
@@ -65,14 +75,15 @@ class ShareManager(
 			val androidBitmap = bitmap.asAndroidBitmap()
 			val resolver = context.contentResolver
 			val contentValues = ContentValues().apply {
-				put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+				put(MediaStore.MediaColumns.DISPLAY_NAME, safeFileName(fileName))
 				put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
 				put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
 			}
 			val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)!!
-			val out = resolver.openOutputStream(uri)!!
 			withContext(dispatcher) {
-				androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				resolver.openOutputStream(uri)!!.use { out ->
+					androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				}
 			}
 		} else {
 			// older sdks needs file management perms (I don't feel like accounting for that)

@@ -14,6 +14,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -25,8 +26,12 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import paige.navic.R
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.playback.AudioGainManager
@@ -89,6 +95,16 @@ class MediaPlayer(
 
 	private var pendingSyncState: PlayerUiState? = null
 
+	/** Set once the user starts something, so the restored old session never overwrites it. */
+	private var userStartedPlayback = false
+
+	private var autoFillJob: Job? = null
+
+	private val _songChanges = MutableSharedFlow<SongChange>(extraBufferCapacity = 16)
+
+	/** Songs actually moving on (not queue edits), for the sleep timer. */
+	val songChanges: SharedFlow<SongChange> = _songChanges.asSharedFlow()
+
 	init {
 		connectService()
 		launch {
@@ -131,6 +147,8 @@ class MediaPlayer(
 					progress = 0f
 				)
 			}
+			userStartedPlayback = true
+			if (controller == null) deferUntilConnected()
 
 			controller?.let { player ->
 				if (songs.isEmpty()) {
@@ -145,6 +163,11 @@ class MediaPlayer(
 			}
 			checkAndAutoFillQueue()
 		}
+
+	/** The player isn't bound yet (cold start): hand it the user's choice once it connects. */
+	private fun deferUntilConnected() {
+		pendingSyncState = _uiState.value.copy(isPaused = false)
+	}
 
 	fun togglePlay() {
 		if (!uiState.value.isPaused) {
@@ -238,8 +261,9 @@ class MediaPlayer(
 
 		val remainingCount = state.activeQueue.size - state.activeIndex
 
-		if (remainingCount <= 1) {
-			scope.launch {
+		// Starting a song triggers this twice (play call and item transition); fill once.
+		if (remainingCount <= 1 && autoFillJob?.isActive != true) {
+			autoFillJob = scope.launch {
 				val randomSongs = songRepository.getRandomSongsList(1)
 				addToQueue(randomSongs, notify = false)
 			}
@@ -257,6 +281,7 @@ class MediaPlayer(
 		val savedState = stateRepository.state.first()
 			.copy(isPaused = true, isLoading = false)
 			.withValidShuffleOrder()
+		if (userStartedPlayback) return
 		_uiState.value = savedState
 		syncPlayerWithState(savedState)
 		checkAndAutoFillQueue()
@@ -280,7 +305,9 @@ class MediaPlayer(
 					old.shuffleOrder == new.shuffleOrder &&
 					old.isPaused == new.isPaused &&
 					old.repeatMode == new.repeatMode &&
-					old.isShuffleEnabled == new.isShuffleEnabled
+					old.isShuffleEnabled == new.isShuffleEnabled &&
+					old.playbackSpeed == new.playbackSpeed &&
+					old.preservePitch == new.preservePitch
 			}
 			.collect { state ->
 				stateRepository.setState(state)
@@ -312,49 +339,40 @@ class MediaPlayer(
 		controller?.apply {
 			addListener(object : Player.Listener {
 				override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+					val before = _uiState.value
 					updatePlaybackState()
+					songChangeOf(
+						reason = reason,
+						fromIndex = before.activeIndex,
+						lastIndex = before.activeQueue.lastIndex,
+						repeatMode = repeatMode
+					)?.let { _songChanges.tryEmit(it) }
 					skipUnavailableSong()
 					checkAndAutoFillQueue()
+					// Gapless and cached tracks roll over without a play/pause change; tell the widget too.
+					broadcastNowPlaying(isPlaying)
+				}
+
+				override fun onPlayerError(error: PlaybackException) {
+					Logger.e("MediaPlayer", "playback failed", error)
+					// Leave the player paused and recoverable: resume() prepares it again.
+					pause()
+					_uiState.update { it.copy(isPaused = true, isLoading = false) }
+					snackBarManager.notify(R.string.notice_playback_failed)
 				}
 
 				override fun onIsPlayingChanged(isPlaying: Boolean) {
 					if (isPlaying) {
 						startProgressLoop()
 					}
-
-					val currentSong = _uiState.value.currentSong
-					val displayArtist = currentSong?.artists?.joinToString { it.name }
-						?.ifBlank { currentSong.artistName }
-
-					val intent =
-						Intent("${application.packageName}.NOW_PLAYING_UPDATED").apply {
-							setPackage(application.packageName)
-							putExtra("isPlaying", isPlaying)
-							putExtra(
-								"title",
-								currentSong?.title ?: "Unknown song"
-							)
-							putExtra(
-								"artist",
-								displayArtist ?: "Unknown artist"
-							)
-							putExtra(
-								"artUrl",
-								currentSong?.coverArtId?.let { id ->
-									downloadManager.getCoverArtFile(id)
-										?.toUri()
-										?.toString()
-										?: sessionManager.getCoverArtUrl(id)
-								})
-						}
-
-					application.sendBroadcast(intent)
+					broadcastNowPlaying(isPlaying)
 					updatePlaybackState()
 				}
 
 				override fun onPlaybackStateChanged(playbackState: Int) {
 					_uiState.update { it.copy(isLoading = playbackState == Player.STATE_BUFFERING) }
 					updatePlaybackState()
+					if (playbackState == Player.STATE_ENDED) _songChanges.tryEmit(SongChange.Ended)
 				}
 
 				override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -451,6 +469,29 @@ class MediaPlayer(
 			}
 			checkAndAutoFillQueue()
 		}
+	}
+
+	/** Tells the home-screen widgets what is playing. */
+	private fun broadcastNowPlaying(isPlaying: Boolean) {
+		val currentSong = _uiState.value.currentSong
+		val displayArtist = currentSong?.artists?.joinToString { it.name }
+			?.ifBlank { currentSong.artistName }
+
+		val intent = Intent("${application.packageName}.NOW_PLAYING_UPDATED").apply {
+			setPackage(application.packageName)
+			putExtra("isPlaying", isPlaying)
+			putExtra("title", currentSong?.title ?: "Unknown song")
+			putExtra("artist", displayArtist ?: "Unknown artist")
+			putExtra(
+				"artUrl",
+				currentSong?.coverArtId?.let { id ->
+					downloadManager.getCoverArtFile(id)
+						?.toUri()
+						?.toString()
+						?: sessionManager.getCoverArtUrl(id)
+				})
+		}
+		application.sendBroadcast(intent)
 	}
 
 	/**
@@ -621,7 +662,10 @@ class MediaPlayer(
 
 			shuffleModeEnabled = state.isShuffleEnabled
 			repeatMode = state.repeatMode
-			playbackParameters = PlaybackParameters(state.playbackSpeed)
+			playbackParameters = PlaybackParameters(
+				state.playbackSpeed,
+				if (state.preservePitch) 1f else state.playbackSpeed
+			)
 		}
 
 		val songDurationMs = state.queue.getOrNull(index)?.duration?.inWholeMilliseconds ?: 0L
@@ -758,8 +802,9 @@ class MediaPlayer(
 
 	fun addToQueue(songs: List<DomainSong>, notify: Boolean = true) = this@MediaPlayer.launch {
 		if (songs.isEmpty()) return@launch
-		val order = appendedShuffleOrder(_uiState.value, songs)
 		val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
+		// Read the queue after the suspension, so a second add meanwhile isn't lost from the order.
+		val order = appendedShuffleOrder(_uiState.value, songs)
 		_uiState.update {
 			it.copy(
 				queue = it.queue + songs,
@@ -877,6 +922,7 @@ class MediaPlayer(
 		controller?.let { player ->
 			if (normalIndex in 0 until player.mediaItemCount) {
 				player.seekTo(normalIndex, 0L)
+				if (player.playbackState == Player.STATE_IDLE) player.prepare()
 				if (play) player.play()
 			}
 		}
@@ -999,6 +1045,8 @@ class MediaPlayer(
 				isLoading = true
 			)
 		}
+		userStartedPlayback = true
+		if (controller == null) deferUntilConnected()
 	}
 
 	fun shufflePlay(collection: DomainSongCollection) = this@MediaPlayer.launch {
@@ -1022,6 +1070,8 @@ class MediaPlayer(
 				progress = 0f
 			)
 		}
+		userStartedPlayback = true
+		if (controller == null) deferUntilConnected()
 
 		controller?.let { player ->
 			player.setMediaItems(items, startIndex, 0L)
@@ -1041,12 +1091,18 @@ class MediaPlayer(
 			if (player.playbackState == Player.STATE_ENDED) {
 				player.seekTo(uiState.value.shuffleOrder.firstOrNull() ?: 0, 0L)
 			}
+			// After an error the player sits idle; it needs preparing before it can play again.
+			if (player.playbackState == Player.STATE_IDLE) player.prepare()
 			player.play()
 		}
 	}
 
 	fun next() = launch(Dispatchers.Main.immediate) {
-		if (controller?.hasNextMediaItem() == true) controller?.seekToNextMediaItem()
+		val player = controller ?: return@launch
+		if (player.hasNextMediaItem()) {
+			player.seekToNextMediaItem()
+			if (player.playbackState == Player.STATE_IDLE) player.prepare()
+		}
 	}
 
 	fun previous() = launch(Dispatchers.Main.immediate) {

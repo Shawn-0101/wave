@@ -13,11 +13,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import paige.navic.playback.MediaPlayer
+import paige.navic.playback.SongChange
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -27,6 +25,16 @@ sealed interface SleepTimerMode {
 	data class Time(val endTime: Instant) : SleepTimerMode
 	data class Songs(val remaining: Int) : SleepTimerMode
 	data object EndOfQueue : SleepTimerMode
+}
+
+/**
+ * Songs the timer still waits for after [change], or null once it is done. "End of queue" ends when
+ * the queue finishes or repeat-all wraps; "N songs" counts each song played through or skipped.
+ */
+internal fun sleepCountdown(endOfQueue: Boolean, remaining: Int, change: SongChange): Int? = when {
+	change == SongChange.Ended -> null
+	endOfQueue -> if (change == SongChange.Wrapped) null else remaining
+	else -> (remaining - 1).takeIf { it > 0 }
 }
 
 class SleepTimerManager(
@@ -67,38 +75,25 @@ class SleepTimerManager(
 
 	fun startEndOfQueueTimer() {
 		stopTimer()
-		val state = player.uiState.value
-		remainingSongs = if (state.activeIndex != -1) {
-			state.activeQueue.size - state.activeIndex
-		} else {
-			0
-		}
-
-		if (remainingSongs > 0) {
-			_mode.value = SleepTimerMode.EndOfQueue
-			observeSongs()
-		}
+		if (player.uiState.value.activeIndex == -1) return
+		_mode.value = SleepTimerMode.EndOfQueue
+		observeSongs()
 	}
 
 	private fun observeSongs() {
 		observerJob?.cancel()
 		observerJob = scope.launch {
-			player.uiState
-				.map { it.currentIndex }
-				.distinctUntilChanged()
-				.drop(1)
-				.collect {
-					remainingSongs--
-					if (remainingSongs <= 0) {
-						player.pause()
-						stopTimer()
-					} else {
-						val currentMode = _mode.value
-						if (currentMode is SleepTimerMode.Songs) {
-							_mode.value = SleepTimerMode.Songs(remainingSongs)
-						}
-					}
+			// Only real song changes count: queue edits move the index but nothing was played.
+			player.songChanges.collect { change ->
+				val left = sleepCountdown(_mode.value is SleepTimerMode.EndOfQueue, remainingSongs, change)
+				if (left == null) {
+					player.pause()
+					stopTimer()
+				} else {
+					remainingSongs = left
+					if (_mode.value is SleepTimerMode.Songs) _mode.value = SleepTimerMode.Songs(left)
 				}
+			}
 		}
 	}
 

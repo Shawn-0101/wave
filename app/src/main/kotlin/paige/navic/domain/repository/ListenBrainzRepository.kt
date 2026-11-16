@@ -377,7 +377,7 @@ class ListenBrainzRepository(
 		return response.bodyAsText().ifBlank { "{}" }
 	}
 
-	private suspend fun linkServer(newToken: String): Boolean = runCatching {
+	private suspend fun linkServer(newToken: String): Boolean = attempt {
 		navidrome.use { client, base, auth ->
 			client.put("$base/api/listenbrainz/link") {
 				header(NavidromeSession.AUTH_HEADER, auth)

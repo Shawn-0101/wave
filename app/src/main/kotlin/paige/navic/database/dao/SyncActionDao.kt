@@ -11,6 +11,7 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import paige.navic.database.entity.SyncActionEntity
+import paige.navic.database.entity.SyncActionType
 
 @Dao
 interface SyncActionDao {
@@ -26,4 +27,14 @@ interface SyncActionDao {
 
 	@Query("DELETE FROM SyncActionEntity")
 	suspend fun clearAllActions()
+
+	@Query("DELETE FROM SyncActionEntity WHERE itemId = :itemId AND actionType IN (:types)")
+	suspend fun removeActions(itemId: String, types: List<SyncActionType>)
+
+	/** Queues [action] after dropping older pending actions it makes pointless. */
+	@Transaction
+	suspend fun enqueueReplacing(action: SyncActionEntity, superseded: List<SyncActionType>) {
+		if (superseded.isNotEmpty()) removeActions(action.itemId, superseded)
+		enqueue(action)
+	}
 }

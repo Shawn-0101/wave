@@ -19,6 +19,17 @@ enum class SyncActionType {
 	STAR_0, STAR_1, STAR_2, STAR_3, STAR_4, STAR_5
 }
 
+private val starTypes = listOf(SyncActionType.STAR, SyncActionType.UNSTAR)
+private val ratingTypes = SyncActionType.entries.filter { it.name.startsWith("STAR_") }
+
+/** Older pending actions on the same item that a new [type] makes pointless (only the last one counts). */
+fun SyncActionType.supersededTypes(): List<SyncActionType> = when (this) {
+	in starTypes -> starTypes
+	in ratingTypes -> ratingTypes
+	SyncActionType.DELETE_PLAYLIST -> listOf(SyncActionType.DELETE_PLAYLIST)
+	else -> emptyList()
+}
+
 @Entity
 data class SyncActionEntity(
 	@PrimaryKey(autoGenerate = true) val id: Int = 0,

@@ -28,11 +28,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import paige.navic.R
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
+import paige.navic.database.entity.supersededTypes
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.util.Logger
 import paige.navic.work.LibrarySyncWorker
@@ -182,15 +185,24 @@ class SyncManager(
 		workManager.cancelUniqueWork(WorkNames.SYNC_ACTIONS).await()
 	}
 
-	fun enqueueAction(
+	private val enqueueMutex = Mutex()
+
+	/**
+	 * Inserts in call order (the id sets the processing order) and collapses repeated
+	 * changes to the same item, so quick star/unstar taps end on the server as shown.
+	 */
+	suspend fun enqueueAction(
 		actionType: SyncActionType,
 		itemId: String,
 		time: Instant = Clock.System.now()
 	) {
-		scope.launch {
-			syncDao.enqueue(SyncActionEntity(actionType = actionType, itemId = itemId, time = time))
-			scheduleActionWorker()
+		enqueueMutex.withLock {
+			syncDao.enqueueReplacing(
+				SyncActionEntity(actionType = actionType, itemId = itemId, time = time),
+				actionType.supersededTypes()
+			)
 		}
+		scheduleActionWorker()
 	}
 
 	private fun schedulePendingActions() {

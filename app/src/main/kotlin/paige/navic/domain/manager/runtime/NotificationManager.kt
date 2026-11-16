@@ -6,6 +6,7 @@
 
 package paige.navic.domain.manager.runtime
 
+import android.os.SystemClock
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
@@ -163,13 +164,20 @@ class NotificationManager(
 		progress: Float,
 		indeterminate: Boolean
 	) {
+		// Android drops updates posted faster than ~10/s; one per second is plenty for progress
+		val now = SystemClock.elapsedRealtime()
+		if (progress < 1f && now - (lastProgressPost[id] ?: 0L) < 1000L) return
+		lastProgressPost[id] = now
 		notificationManager.notify(
 			id,
 			createProgressNotification(id, title, message, progress, indeterminate)
 		)
 	}
 
+	private val lastProgressPost = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
 	fun cancelNotification(id: Int) {
+		lastProgressPost.remove(id)
 		notificationManager.cancel(id)
 	}
 }

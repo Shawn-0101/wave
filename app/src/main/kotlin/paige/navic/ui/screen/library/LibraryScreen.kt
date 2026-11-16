@@ -40,6 +40,7 @@ import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBar
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.component.snackbar.ErrorSnackBar
+import paige.navic.ui.component.snackbar.isConnectionError
 import paige.navic.ui.core.LoginUiState
 import paige.navic.ui.core.UiState
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
@@ -212,10 +213,14 @@ fun LibraryScreen() {
 		(playlistsState as? UiState.Error)?.error,
 		(artistsState as? UiState.Error)?.error,
 		(genresState as? UiState.Error)?.error
-	).mapNotNull { it?.stackTraceToString() }.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+	).filterNotNull().takeIf { it.isNotEmpty() }?.let { errors ->
+		// A lost connection gets the plain offline message rather than merged stack traces.
+		errors.firstOrNull { it.isConnectionError() }
+			?: Error(errors.joinToString("\n\n") { it.stackTraceToString() })
+	}
 
 	ErrorSnackBar(
-		error = flattenedErrors?.let { Error(it) },
+		error = flattenedErrors,
 		onClearError = {
 			albumsViewModel.clearError()
 			playlistsViewModel.clearError()

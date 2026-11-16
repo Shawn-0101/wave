@@ -39,6 +39,12 @@ fun ErrorSnackBar(
 	var visible by rememberSaveable { mutableStateOf(false) }
 
 	LaunchedEffect(error) {
+		// Offline or server down is not a bug: say so plainly, with no stack trace to open.
+		if (error.isConnectionError()) {
+			snackBarState.showSnackbar(resources.getString(R.string.info_chat_network_error))
+			onClearError()
+			return@LaunchedEffect
+		}
 		val result = snackBarState.showSnackbar(
 			message = resources.getString(R.string.info_error),
 			actionLabel = resources.getString(R.string.info_error_show),
@@ -75,3 +81,7 @@ fun ErrorSnackBar(
 		ErrorCodeBlock(error)
 	}
 }
+
+/** True when the failure (or anything that caused it) is the network not reaching the server. */
+fun Throwable.isConnectionError(): Boolean =
+	generateSequence(this) { it.cause }.take(16).any { it is java.io.IOException }

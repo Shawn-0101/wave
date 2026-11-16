@@ -42,6 +42,7 @@ import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBar
 import paige.navic.ui.component.snackbar.ErrorSnackBar
+import paige.navic.ui.component.snackbar.isConnectionError
 import paige.navic.ui.core.UiState
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.genre.component.GenreDetailScreenContent
@@ -165,10 +166,14 @@ fun GenreDetailScreen(
 	val flattenedErrors = listOf(
 		(albumsState as? UiState.Error)?.error,
 		(songsState as? UiState.Error)?.error
-	).mapNotNull { it?.stackTraceToString() }.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+	).filterNotNull().takeIf { it.isNotEmpty() }?.let { errors ->
+		// A lost connection gets the plain offline message rather than merged stack traces.
+		errors.firstOrNull { it.isConnectionError() }
+			?: Error(errors.joinToString("\n\n") { it.stackTraceToString() })
+	}
 
 	ErrorSnackBar(
-		error = flattenedErrors?.let { Error(it) },
+		error = flattenedErrors,
 		onClearError = {
 			albumsViewModel.clearError()
 			songsViewModel.clearError()

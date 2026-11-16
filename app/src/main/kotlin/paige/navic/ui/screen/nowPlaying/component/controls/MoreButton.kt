@@ -73,9 +73,10 @@ fun NowPlayingMoreButton(
 				song = song,
 				isPlaylist = playerState.currentCollection is DomainPlaylist,
 				onViewAlbum = dropUnlessResumed {
-					playerState.currentCollection?.let { collection ->
+					// The song's album, not the playlist or radio it is playing from.
+					song.albumId?.takeUnless { song.id.startsWith("radio_") }?.let { albumId ->
 						backStack.remove(Screen.NowPlaying)
-						backStack.add(Screen.CollectionDetail(collection.id, ""))
+						backStack.add(Screen.CollectionDetail(albumId, ""))
 					}
 				},
 				onViewArtist = dropUnlessResumed {

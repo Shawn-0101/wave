@@ -32,7 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import dev.zt64.subsonic.api.model.SubsonicException
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.ui.icons.Icons
@@ -66,6 +70,12 @@ fun ChatScreen() {
 
 	LaunchedEffect(state.data) {
 		if (isAtBottom) scrollDown()
+	}
+
+	// Poll only while Chat is on screen and the app is visible.
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	LaunchedEffect(lifecycle) {
+		lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.pollMessages() }
 	}
 
 	LaunchedEffect(Unit) {
@@ -103,7 +113,7 @@ fun ChatScreen() {
 				FilledTonalIconButton(
 					modifier = Modifier.size(56.dp),
 					onClick = viewModel::sendMessage,
-					enabled = !isSendingMessage && inputState.text.isNotEmpty()
+					enabled = !isSendingMessage && inputState.text.isNotBlank()
 				) {
 					Icon(
 						imageVector = Icons.Outlined.Send,
@@ -118,10 +128,14 @@ fun ChatScreen() {
 			contentPadding = innerPadding,
 			state = listState
 		) {
-			if (state is UiState.Error) {
+			(state as? UiState.Error)?.let { error ->
 				item {
 					Text(
-						text = stringResource(R.string.info_chat_unsupported),
+						// The server answering with an error means no chat; anything else is the network.
+						text = stringResource(
+							if (error.error is SubsonicException) R.string.info_chat_unsupported
+							else R.string.info_chat_network_error
+						),
 						style = MaterialTheme.typography.bodySmall,
 						color = MaterialTheme.colorScheme.onSurfaceVariant,
 						textAlign = TextAlign.Center,

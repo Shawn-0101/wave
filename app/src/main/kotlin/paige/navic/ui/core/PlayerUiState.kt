@@ -7,6 +7,7 @@
 package paige.navic.ui.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 
@@ -23,7 +24,8 @@ data class PlayerUiState(
 	val progress: Float = 0f,
 	val isLoading: Boolean = false,
 	/** A finger is on the progress bar or the vinyl; the play button holds still until it lets go. */
-	val isScrubbing: Boolean = false,
+	// Transient: a touch never outlives the app; a saved `true` would leave the controls stuck on every launch.
+	@Transient val isScrubbing: Boolean = false,
 	val preservePitch: Boolean = true,
 	val playbackSpeed: Float = 1.0f,
 	val playbackBitrate: Int? = null,

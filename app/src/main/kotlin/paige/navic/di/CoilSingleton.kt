@@ -9,6 +9,9 @@ package paige.navic.di
 import android.content.Context
 import androidx.core.net.toUri
 import coil3.ImageLoader
+import coil3.Uri
+import coil3.fetch.Fetcher
+import coil3.request.Options
 import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.disk.directory
@@ -28,17 +31,39 @@ import kotlin.math.abs
 
 class CoilSingleton(
 	private val context: Context,
-	preferenceManager: PreferenceManager,
-	dnsResolver: NavicDnsResolver,
+	private val preferenceManager: PreferenceManager,
+	private val dnsResolver: NavicDnsResolver,
 	private val storageManager: StorageManager
 ) {
 	private var sharedDiskCache: DiskCache? = null
 	private var sharedMemoryCache: MemoryCache? = null
 
-	@OptIn(ExperimentalCoilApi::class)
-	private val networkFetcher = KtorNetworkFetcherFactory(
-		createHttpClientWithPreferences(preferenceManager, dnsResolver)
-	)
+	private val networkFetcher = PreferenceAwareFetcherFactory()
+
+	/** Rebuilds the HTTP client when proxy, SSL or header settings change, so covers follow them without a restart. */
+	private inner class PreferenceAwareFetcherFactory : Fetcher.Factory<Uri> {
+		private var key: Any? = null
+		private var delegate: Fetcher.Factory<Uri>? = null
+
+		@OptIn(ExperimentalCoilApi::class)
+		@Synchronized
+		private fun current(): Fetcher.Factory<Uri> {
+			val newKey = listOf(
+				preferenceManager.proxyUrl,
+				preferenceManager.dangerousSslNoopEnabled,
+				preferenceManager.customHeadersMap()
+			)
+			if (newKey != key || delegate == null) {
+				// shortcut: the old client is left to the GC rather than closed, as requests may still use it
+				delegate = KtorNetworkFetcherFactory(createHttpClientWithPreferences(preferenceManager, dnsResolver))
+				key = newKey
+			}
+			return delegate!!
+		}
+
+		override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? =
+			current().create(data, options, imageLoader)
+	}
 
 	// https://slack-chats.kotlinlang.org/t/8294624/hi-i-m-using-coil-to-load-images-in-compose-and-i-need-to-se
 	private inner class SizeInterceptor : Interceptor {

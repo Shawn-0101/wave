@@ -63,11 +63,15 @@ class DeletionViewModel(
 			try {
 				val noticeRes = when (target) {
 					is DeletionTarget.Playlist -> {
-						syncManager.enqueueAction(
-							actionType = SyncActionType.DELETE_PLAYLIST,
-							itemId = target.id
-						)
-						playlistDao.deletePlaylist(target.id)
+						// already gone here (deleted earlier or removed by sync): queueing another
+						// delete would only earn a "not found" from the server
+						if (playlistDao.getPlaylistById(target.id) != null) {
+							syncManager.enqueueAction(
+								actionType = SyncActionType.DELETE_PLAYLIST,
+								itemId = target.id
+							)
+							playlistDao.deletePlaylist(target.id)
+						}
 						R.string.notice_deleted_playlist
 					}
 
@@ -90,6 +94,10 @@ class DeletionViewModel(
 		}
 	}
 
+	fun reset() {
+		if (state.value !is UiState.Loading) state.value = UiState.Success(null)
+	}
+
 	sealed class Event {
 		object Dismiss : Event()
 	}
@@ -103,6 +111,9 @@ fun DeletionDialog(
 ) {
 	val viewModel = koinViewModel<DeletionViewModel>()
 	val state by viewModel.state.collectAsStateWithLifecycle()
+
+	// the view model outlives one dialog; don't show a previous target's error
+	LaunchedEffect(target) { viewModel.reset() }
 
 	LaunchedEffect(Unit) {
 		viewModel.events.collect { event ->

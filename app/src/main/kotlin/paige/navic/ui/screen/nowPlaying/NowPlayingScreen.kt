@@ -87,7 +87,8 @@ fun NowPlayingScreen() {
 	val reaction = preferenceManager.nowPlayingBackgroundReaction
 	val audioMotion = rememberAudioMotion(
 		// Pulse is only drawn by the Dynamic background; don't run the frame loop for nothing.
-		active = !playerState.isPaused && (reaction == NowPlayingBackgroundReaction.Waves ||
+		// Audio offload skips the level processor, so there is nothing to react to.
+		active = !playerState.isPaused && !preferenceManager.audioOffload && (reaction == NowPlayingBackgroundReaction.Waves ||
 			(reaction == NowPlayingBackgroundReaction.Pulse &&
 				preferenceManager.nowPlayingBackgroundStyle == NowPlayingBackgroundStyle.Dynamic))
 	)

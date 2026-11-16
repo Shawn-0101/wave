@@ -81,10 +81,16 @@ fun SettingsNowPlayingScreen() {
 						checked = preferenceManager.swipeToSkip,
 						onCheckedChange = { preferenceManager.swipeToSkip = it },
 						content = { Text(stringResource(R.string.option_swipe_to_skip)) },
+						supportingContent = if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) {
+							{ Text(stringResource(R.string.subtitle_swipe_to_skip_vinyl)) }
+						} else null,
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 6)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_cover_art_action)) },
+						// The record's tap is play/pause, so the cover action doesn't apply to Vinyl.
+						description = if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl)
+							stringResource(R.string.subtitle_cover_art_action_vinyl) else null,
 						choices = CoverArtTapAction.entries.toImmutableList(),
 						selectedChoice = preferenceManager.nowPlayingCoverArtAction,
 						onChoiceSelected = { preferenceManager.nowPlayingCoverArtAction = it },

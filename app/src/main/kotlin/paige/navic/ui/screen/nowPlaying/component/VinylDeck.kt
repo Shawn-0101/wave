@@ -72,7 +72,8 @@ fun Modifier.vinylDeck(
 	player: MediaPlayer,
 	scope: CoroutineScope,
 	context: Context,
-	scratcher: Scratcher
+	scratcher: Scratcher,
+	scratchSound: Boolean = true
 ): Modifier {
 	val vibrator = vibratorOf(context)
 	var coastJob: Job? = null
@@ -126,7 +127,8 @@ fun Modifier.vinylDeck(
 						state.held = true
 						state.velocity = 0f
 						grabMs = player.positionMs()
-						if (playing && rate > 0) {
+						// Without the scratch sound (audio offload has no tape), dragging seeks silently.
+				if (playing && rate > 0 && scratchSound) {
 							scratching = true
 							scratches++
 							grabFrame = ScratchTape.heardFrame()

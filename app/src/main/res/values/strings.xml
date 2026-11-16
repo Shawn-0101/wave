@@ -159,6 +159,8 @@
 	<string name="listenbrainz_scrobbling_on">Your server is scrobbling to this account.</string>
 	<string name="listenbrainz_scrobbling_off">Your server could not be linked, so plays are not being scrobbled. Turn on ListenBrainz in the personal settings of Navidrome.</string>
 	<string name="listenbrainz_scrobbling_unknown">Could not check whether your server is scrobbling.</string>
+	<string name="listenbrainz_unlink_failed">Could not unlink your server, so it may keep sending your plays to ListenBrainz. Try again, or unlink in the app only.</string>
+	<string name="action_unlink_app_only">Unlink in the app only</string>
 	<string name="action_retry">Try again</string>
 	<string name="action_link_account">Link account</string>
 	<string name="action_unlink_account">Unlink account</string>

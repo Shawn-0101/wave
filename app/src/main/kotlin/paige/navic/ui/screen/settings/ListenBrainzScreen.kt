@@ -113,19 +113,26 @@ fun SettingsListenBrainzScreen() {
 					false -> Text(stringResource(R.string.listenbrainz_scrobbling_off))
 					null -> Text(stringResource(R.string.listenbrainz_scrobbling_unknown))
 				}
-				OutlinedButton(
-					enabled = !busy,
-					onClick = {
-						busy = true
-						scope.launch {
-							repository.unlink()
+				val unlink = { serverToo: Boolean ->
+					busy = true
+					error = null
+					scope.launch {
+						if (repository.unlink(serverToo)) {
 							user = ""
 							serverLinked = null
-							busy = false
+						} else {
+							error = R.string.listenbrainz_unlink_failed
 						}
+						busy = false
 					}
-				) {
+				}
+				OutlinedButton(enabled = !busy, onClick = { unlink(true) }) {
 					Text(stringResource(R.string.action_unlink_account))
+				}
+				if (error == R.string.listenbrainz_unlink_failed) {
+					OutlinedButton(enabled = !busy, onClick = { unlink(false) }) {
+						Text(stringResource(R.string.action_unlink_app_only))
+					}
 				}
 			}
 			error?.let { Text(stringResource(it)) }

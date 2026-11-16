@@ -244,12 +244,27 @@ class ListenBrainzRepository(
 		return ListenBrainzLink(validUser, linkServer(newToken))
 	}
 
-	suspend fun unlink() {
-		runCatching { navidrome.use { client, base, auth ->
-			client.delete("$base/api/listenbrainz/link") { header(NavidromeSession.AUTH_HEADER, auth) }
-		} }
+	/**
+	 * Returns false, keeping the link, if the server could not be told to stop forwarding
+	 * scrobbles. [serverToo] false only forgets the account in the app.
+	 */
+	suspend fun unlink(serverToo: Boolean = true): Boolean {
+		if (serverToo) {
+			val unlinked = attempt {
+				navidrome.use { client, base, auth ->
+					val status = client.delete("$base/api/listenbrainz/link") {
+						header(NavidromeSession.AUTH_HEADER, auth)
+					}.status
+					// 404: the server has no ListenBrainz support, so there is nothing to stop.
+					status.isSuccess() || status == HttpStatusCode.NotFound
+				}
+			}.getOrDefault(false)
+			if (!unlinked) return false
+		}
 		token = ""
 		user = ""
+		cached = null
+		return true
 	}
 
 	/** Whether the music server is forwarding scrobbles, or null if it could not be asked. */

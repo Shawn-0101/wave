@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +36,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.ui.LinkManager
 import paige.navic.domain.repository.Recommendations
 import paige.navic.playback.MediaPlayer
 import paige.navic.ui.component.common.CoverArt
@@ -89,7 +89,7 @@ fun ForYouScreen() {
 @Composable
 private fun Content(recommendations: Recommendations) {
 	val player = koinInject<MediaPlayer>()
-	val uriHandler = LocalUriHandler.current
+	val linkManager = koinInject<LinkManager>()
 
 	LazyColumn {
 		if (recommendations.fromRadio) {
@@ -126,7 +126,7 @@ private fun Content(recommendations: Recommendations) {
 				val url = track.musicBrainzUrl
 				ListItem(
 					modifier = if (url != null) {
-						Modifier.clickable { uriHandler.openUri(url) }
+						Modifier.clickable { linkManager.openLink(url) }
 					} else {
 						Modifier
 					},

@@ -99,4 +99,26 @@ class ListenBrainzParsingTest {
 		}
 		assertEquals(401, error.status)
 	}
+
+	@Test
+	fun matchingKeepsLiveAndRemixVersionsApart() {
+		val studio = RecommendedTrack("Song", "Band", null, null)
+		assertFalse(isSameTrack("Song (Live)", "Band", studio))
+		assertFalse(isSameTrack("Song - Remix", "Band", studio))
+		assertTrue(isSameTrack("Song - Remastered 2011", "Band", studio))
+		assertTrue(isSameTrack("Song [Live]", "Band", RecommendedTrack("Song (Live at Wembley)", "Band", null, null)))
+	}
+
+	@Test
+	fun bracketOnlyTitlesNeverMatch() {
+		assertFalse(isSameTrack("(Intro)", "Band", RecommendedTrack("[untitled]", "Band", null, null)))
+	}
+
+	@Test
+	fun cleansTitlesForSearching() {
+		assertEquals("Under Pressure", cleanTitle("Under Pressure (feat. David Bowie) [Remastered 2011]"))
+		assertEquals("Song", cleanTitle("Song ft. Someone"))
+		assertEquals("Song", cleanTitle("Song - 2011 Remaster"))
+		assertEquals("Part 1 - The Beginning", cleanTitle("Part 1 - The Beginning"))
+	}
 }

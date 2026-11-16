@@ -78,7 +78,14 @@ private const val SEARCH_BATCH_SIZE = 6
 private val RECOMMENDATION_SOURCES = listOf("weekly-exploration", "daily-jams", "weekly-jams")
 private const val RADIO_SEED_ARTISTS = 3
 private val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
-private val TITLE_NOISE_REGEX = Regex("""[(\[].*?[)\]]|\b(feat|ft)\b\.?.*$""")
+private val BRACKET_REGEX = Regex("""[(\[][^)\]]*[)\]]""")
+private val FEAT_REGEX = Regex("""\s(feat|ft|featuring)\b\.?.*$""", RegexOption.IGNORE_CASE)
+private val DASH_SUFFIX_REGEX = Regex(
+	"""\s+[-–]\s+[^-–]*\b(remaster\w*|version|edit|mix|live|mono|stereo|acoustic|demo|instrumental|single)\b.*$""",
+	RegexOption.IGNORE_CASE
+)
+private val VERSION_WORD_REGEX = Regex("""\b(live|remix|acoustic|instrumental|demo|karaoke|unplugged)\b""", RegexOption.IGNORE_CASE)
+private val WHITESPACE_REGEX = Regex("""\s+""")
 
 private fun JsonElement?.string(key: String): String? =
 	(this as? JsonObject)?.get(key)?.jsonPrimitive?.contentOrNull
@@ -153,9 +160,22 @@ internal fun <T> successesOrThrow(results: List<Result<T>>): List<T> {
 	return results.mapNotNull { it.getOrNull() }
 }
 
+/** [title] without brackets, featured artists or " - Remastered" style suffixes. */
+internal fun cleanTitle(title: String): String =
+	title.replace(BRACKET_REGEX, " ").replace(DASH_SUFFIX_REGEX, "").replace(FEAT_REGEX, "")
+		.replace(WHITESPACE_REGEX, " ").trim()
+
 private fun normalized(text: String): String =
-	Normalizer.normalize(text.lowercase().replace(TITLE_NOISE_REGEX, " "), Normalizer.Form.NFD)
-		.filter { it.isLetterOrDigit() }
+	Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter { it.isLetterOrDigit() }
+
+/** Clean title plus the version words cleaning dropped, so "Song (Live)" differs from "Song". */
+private fun titleKey(title: String): String {
+	val clean = cleanTitle(title)
+	val words = { text: String -> VERSION_WORD_REGEX.findAll(text).map { it.value.lowercase() }.toSet() }
+	return normalized(clean) + (words(title) - words(clean)).sorted().joinToString("")
+}
+
+private fun artistKey(artist: String): String = normalized(cleanTitle(artist))
 
 /** Tags differ between sources, so titles must match and one artist must contain the other. */
 internal fun isSameTrack(
@@ -163,9 +183,10 @@ internal fun isSameTrack(
 	songArtist: String?,
 	track: RecommendedTrack
 ): Boolean {
-	val artist = normalized(songArtist.orEmpty())
-	val recommendedArtist = normalized(track.artist)
-	return normalized(songTitle) == normalized(track.title) &&
+	val artist = artistKey(songArtist.orEmpty())
+	val recommendedArtist = artistKey(track.artist)
+	val title = titleKey(songTitle)
+	return title.isNotEmpty() && title == titleKey(track.title) &&
 		artist.isNotEmpty() && recommendedArtist.isNotEmpty() &&
 		(artist in recommendedArtist || recommendedArtist in artist)
 }
@@ -238,7 +259,7 @@ class ListenBrainzRepository(
 		}).flatten()
 		val fromRadio = personal.isEmpty()
 		val tracks = (if (fromRadio) radioTracks() else personal)
-			.distinctBy { normalized(it.title) + normalized(it.artist) }
+			.distinctBy { titleKey(it.title) + artistKey(it.artist) }
 			.take(MAX_TRACKS)
 
 		val matches = tracks.chunked(SEARCH_BATCH_SIZE).flatMap { batch ->

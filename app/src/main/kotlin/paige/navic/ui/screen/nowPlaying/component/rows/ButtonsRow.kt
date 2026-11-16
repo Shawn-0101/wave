@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -74,6 +75,7 @@ fun NowPlayingButtonsRow() {
 		HapticFeedbackType.ToggleOff
 	}
 
+	val repeatLabel = stringResource(R.string.action_repeat)
 	val repeatStateDescription = stringResource(when (playerState.repeatMode) {
 		1 -> R.string.info_repeat_one
 		2 -> R.string.info_repeat_all
@@ -195,6 +197,7 @@ fun NowPlayingButtonsRow() {
 				.weight(1f)
 				.aspectRatio(1f)
 				.semantics {
+					contentDescription = repeatLabel
 					stateDescription = repeatStateDescription
 				},
 			onClick = {

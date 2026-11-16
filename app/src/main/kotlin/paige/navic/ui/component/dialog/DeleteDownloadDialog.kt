@@ -86,7 +86,10 @@ class DownloadDeletionHandler(
 					pendingCallback = onConfirmed
 				} else {
 					if (target.songIds.isNotEmpty()) {
-						downloadManager.deleteDownloadedCollection(target.songIds)
+						downloadManager.deleteDownloadedCollection(
+							target.songIds,
+							keepDownloadedAlbums = target.type == DownloadDeletionType.PLAYLIST
+						)
 					}
 					if (notifySnackBar) snackBarManager.notify(R.string.notice_deleted_downloads)
 					onConfirmed?.invoke()
@@ -117,7 +120,10 @@ class DownloadDeletionHandler(
 
 			is DeleteDownloadTarget.Collection -> {
 				if (target.songIds.isNotEmpty()) {
-					downloadManager.deleteDownloadedCollection(target.songIds)
+					downloadManager.deleteDownloadedCollection(
+							target.songIds,
+							keepDownloadedAlbums = target.type == DownloadDeletionType.PLAYLIST
+						)
 				}
 			}
 

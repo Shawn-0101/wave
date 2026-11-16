@@ -189,14 +189,14 @@ class StorageManager(
 		return deleteFile(getTempDownloadPath(path))
 	}
 
-	fun deleteSongFiles(songId: String) {
+	/** Deletes a song's download (any extension, finished or .part) when its stored path is unknown. */
+	fun deleteSongFiles(songId: String, albumId: String?) {
+		// files are named by hash (see getDownloadPath), not by song id
+		val hash = generatePathHash(albumId ?: songId, songId)
 		allDownloadDirs().forEach { dir ->
-			if (!dir.exists()) return@forEach
-
-			dir.walkTopDown()
-				.filter { it.isFile && it.name.startsWith("$songId.") }
-				.toList()
-				.forEach { it.delete() }
+			File(File(dir, hash.parentDirectory.first), hash.parentDirectory.second)
+				.listFiles { file -> file.isFile && file.name.startsWith("${hash.fileName}.") }
+				?.forEach { it.delete() }
 		}
 	}
 

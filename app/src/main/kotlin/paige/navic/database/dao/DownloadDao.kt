@@ -69,4 +69,12 @@ interface DownloadDao {
 		"""
 	)
 	suspend fun countDownloadedSongsWithCoverArt(coverArtId: String): Int
+
+	/** Songs of [albumId] that are not downloaded; 0 means the whole album is offline. */
+	@Query("""
+		SELECT COUNT(*) FROM SongEntity s
+		LEFT JOIN DownloadEntity d ON d.songId = s.songId AND d.status = 'DOWNLOADED'
+		WHERE s.belongsToAlbumId = :albumId AND d.songId IS NULL
+	""")
+	suspend fun countUndownloadedAlbumSongs(albumId: String): Int
 }

@@ -217,7 +217,10 @@ class DownloadManager(
 
 				DownloadStatus.FAILED -> {
 					downloadDao.deleteDownload(songId)
-					storageManager.deleteSongFiles(songId)
+					existing.filePath?.let {
+						storageManager.deleteFile(it)
+						storageManager.deleteTempFile(it)
+					} ?: storageManager.deleteSongFiles(songId, songDao.getSongById(songId)?.belongsToAlbumId)
 				}
 
 				else -> Unit
@@ -234,7 +237,8 @@ class DownloadManager(
 	fun deleteDownload(songId: String) {
 		scope.launch {
 			val existing = downloadDao.getDownloadById(songId)
-			val coverArtId = songDao.getSongById(songId)?.coverArtId
+			val song = songDao.getSongById(songId)
+			val coverArtId = song?.coverArtId
 			downloadDao.deleteDownload(songId)
 
 			val filePath = existing?.filePath
@@ -242,7 +246,7 @@ class DownloadManager(
 				storageManager.deleteFile(filePath)
 				storageManager.deleteTempFile(filePath)
 			} else {
-				storageManager.deleteSongFiles(songId)
+				storageManager.deleteSongFiles(songId, song?.belongsToAlbumId)
 			}
 
 			if (existing != null && coverArtId != null &&
@@ -253,9 +257,23 @@ class DownloadManager(
 		}
 	}
 
-	fun deleteDownloadedCollection(songIds: Collection<String>) {
-		songIds.forEach { songId ->
-			deleteDownload(songId)
+	/**
+	 * Downloads are stored per song, so [keepDownloadedAlbums] (used when deleting a playlist's
+	 * downloads) keeps songs whose album is fully downloaded, so that album stays offline.
+	 */
+	fun deleteDownloadedCollection(songIds: Collection<String>, keepDownloadedAlbums: Boolean = false) {
+		scope.launch {
+			// shortcut: only albums are protected, not other downloaded playlists sharing a song
+			val fullAlbums = if (keepDownloadedAlbums) {
+				songIds.mapNotNull { songDao.getSongById(it)?.belongsToAlbumId }.distinct()
+					.filter { downloadDao.countUndownloadedAlbumSongs(it) == 0 }.toSet()
+			} else emptySet()
+			songIds.forEach { songId ->
+				if (fullAlbums.isNotEmpty() &&
+					songDao.getSongById(songId)?.belongsToAlbumId in fullAlbums
+				) return@forEach
+				deleteDownload(songId)
+			}
 		}
 	}
 
@@ -271,7 +289,8 @@ class DownloadManager(
 				collectionDownloads.any { it.status == DownloadStatus.FAILED } ->
 					DownloadStatus.FAILED
 
-				(collectionDownloads.size == songIds.size &&
+				// a playlist can hold a song twice, but there is one download row per song
+				(collectionDownloads.size == songIds.distinct().size &&
 					collectionDownloads.all { it.status == DownloadStatus.DOWNLOADED })
 					-> DownloadStatus.DOWNLOADED
 

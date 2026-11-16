@@ -198,9 +198,8 @@ fun PlaylistListScreen(
 				else Modifier,
 				state = gridState,
 				contentPadding = innerPadding.withoutTop(),
-				verticalArrangement = if (itemCount == 0 && !isLoading) {
-					Arrangement.Center
-				} else if (selectedViewMode == ListViewMode.List) {
+				// the built-in playlist chips stay pinned at the top, even when the list is empty
+				verticalArrangement = if (selectedViewMode == ListViewMode.List) {
 					Arrangement.spacedBy(0.dp)
 				} else {
 					Arrangement.spacedBy(12.dp)
@@ -280,6 +279,7 @@ fun PlaylistListScreen(
 				} else {
 					item(span = { GridItemSpan(maxLineSpan) }) {
 						ContentUnavailable(
+							modifier = Modifier.padding(top = 96.dp),
 							label = stringResource(info_no_playlists_short)
 						)
 					}

@@ -77,7 +77,7 @@ fun ForYouScreen() {
 				ForYouState.Empty -> Message(
 					text = stringResource(R.string.for_you_empty),
 					action = stringResource(R.string.action_retry),
-					onAction = viewModel::load
+					onAction = { viewModel.load(refresh = true) }
 				)
 				is ForYouState.Failed -> Message(
 					text = stringResource(
@@ -88,7 +88,7 @@ fun ForYouScreen() {
 						}
 					),
 					action = stringResource(R.string.action_retry),
-					onAction = viewModel::load
+					onAction = { viewModel.load(refresh = true) }
 				)
 				is ForYouState.Ready -> Content(current.recommendations)
 			}

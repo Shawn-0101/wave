@@ -49,7 +49,8 @@ class ForYouViewModel(
 		if (_state.value == ForYouState.NotLinked || _state.value is ForYouState.Failed) load()
 	}
 
-	fun load() {
+	/** [refresh] skips the cached result, for an explicit retry. */
+	fun load(refresh: Boolean = false) {
 		if (repository.user.isEmpty()) {
 			_state.value = ForYouState.NotLinked
 			return
@@ -57,7 +58,11 @@ class ForYouViewModel(
 		_state.value = ForYouState.Loading
 		viewModelScope.launch {
 			_state.value = try {
-				val result = repository.recommendations()
+				val result = repository.recommendations(refresh) { partial ->
+					if (partial.library.isNotEmpty() || partial.discover.isNotEmpty()) {
+						_state.value = ForYouState.Ready(partial)
+					}
+				}
 				if (result.library.isEmpty() && result.discover.isEmpty()) {
 					ForYouState.Empty
 				} else {

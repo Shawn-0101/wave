@@ -75,6 +75,7 @@ data class ListenBrainzLink(val user: String, val scrobbling: Boolean)
 private const val API_URL = "https://api.listenbrainz.org/1"
 private const val MAX_TRACKS = 60
 private const val SEARCH_BATCH_SIZE = 6
+private const val CACHE_MILLIS = 3 * 60 * 60 * 1000L
 private val RECOMMENDATION_SOURCES = listOf("weekly-exploration", "daily-jams", "weekly-jams")
 private const val RADIO_SEED_ARTISTS = 3
 private val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
@@ -255,9 +256,23 @@ class ListenBrainzRepository(
 		}
 	}.getOrNull()
 
-	suspend fun recommendations(): Recommendations {
-		val account = user.encodeURLPathPart()
-		val playlists = listenBrainzGet("$API_URL/user/$account/playlists/createdfor?count=25")
+	/** Last result per account; recommendations change daily at most. */
+	private var cached: Pair<Long, Recommendations>? = null
+	private var cachedUser = ""
+
+	/**
+	 * Serves a result younger than [CACHE_MILLIS] unless [refresh]; [onProgress] receives the
+	 * tracks matched so far while the library is searched.
+	 */
+	suspend fun recommendations(
+		refresh: Boolean = false,
+		onProgress: (Recommendations) -> Unit = {}
+	): Recommendations {
+		val account = user
+		cached?.let { (time, result) ->
+			if (!refresh && cachedUser == account && System.currentTimeMillis() - time < CACHE_MILLIS) return result
+		}
+		val playlists = listenBrainzGet("$API_URL/user/${account.encodeURLPathPart()}/playlists/createdfor?count=25")
 		// A deleted or slow playlist is skipped; only all of them failing is an error.
 		val personal = successesOrThrow(parseRecommendationPlaylistIds(playlists).map {
 			attempt { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
@@ -267,16 +282,22 @@ class ListenBrainzRepository(
 			.distinctBy { titleKey(it.title) + artistKey(it.artist) }
 			.take(MAX_TRACKS)
 
-		val matches = tracks.chunked(SEARCH_BATCH_SIZE).flatMap { batch ->
-			coroutineScope {
-				batch.map { track -> async { track to findInLibrary(track) } }.awaitAll()
-			}
-		}
-		return Recommendations(
+		val matches = mutableListOf<Pair<RecommendedTrack, DomainSong?>>()
+		fun result() = Recommendations(
 			library = matches.mapNotNull { it.second }.distinctBy { it.id },
 			discover = matches.filter { it.second == null }.map { it.first },
 			fromRadio = fromRadio
 		)
+		tracks.chunked(SEARCH_BATCH_SIZE).forEach { batch ->
+			matches += coroutineScope {
+				batch.map { track -> async { track to findInLibrary(track) } }.awaitAll()
+			}
+			onProgress(result())
+		}
+		return result().also {
+			cached = System.currentTimeMillis() to it
+			cachedUser = account
+		}
 	}
 
 	/** LB Radio for the artists played most on the server, or random ones if nothing is played yet. */

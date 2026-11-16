@@ -64,7 +64,7 @@ interface PlaylistDao {
 	suspend fun getAllPlaylistIds(): List<String>
 
 	@Transaction
-	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
+	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || replace(replace(replace(:query, '!', '!!'), '%', '!%'), '_', '!_') || '%' ESCAPE '!' COLLATE NOCASE")
 	suspend fun searchPlaylistsList(query: String): List<PlaylistWithSongs>
 
 	@Transaction

@@ -106,7 +106,7 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity ORDER BY RANDOM() LIMIT :count")
 	suspend fun getRandomSongsList(count: Int): List<SongEntity>
 
-	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
+	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || replace(replace(replace(:query, '!', '!!'), '%', '!%'), '_', '!_') || '%' ESCAPE '!' COLLATE NOCASE")
 	suspend fun searchSongsList(query: String): List<SongEntity>
 
 	@Transaction

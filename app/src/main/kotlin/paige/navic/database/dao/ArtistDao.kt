@@ -44,7 +44,7 @@ interface ArtistDao {
 	@Query("UPDATE ArtistEntity SET starredAt = :starredAt WHERE artistId = :artistId")
 	suspend fun updateArtistStarredAt(artistId: String, starredAt: Instant?)
 
-	@Query("SELECT * FROM ArtistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
+	@Query("SELECT * FROM ArtistEntity WHERE name LIKE '%' || replace(replace(replace(:query, '!', '!!'), '%', '!%'), '_', '!_') || '%' ESCAPE '!' COLLATE NOCASE")
 	suspend fun searchArtistsList(query: String): List<ArtistEntity>
 
 	@Insert(onConflict = OnConflictStrategy.REPLACE)

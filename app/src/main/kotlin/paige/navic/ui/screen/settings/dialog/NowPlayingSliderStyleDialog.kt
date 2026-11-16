@@ -29,6 +29,8 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
@@ -184,6 +186,8 @@ private fun Option(
 				contentAlignment = Alignment.Center
 			) {
 				content()
+				// the preview is only a picture: a tap anywhere on it picks this style instead of dragging the slider
+				Box(Modifier.matchParentSize().pointerInput(onClick) { detectTapGestures { onClick() } })
 			}
 			Box(
 				modifier = Modifier

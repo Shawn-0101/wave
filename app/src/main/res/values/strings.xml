@@ -596,6 +596,8 @@
 	<string name="media_session_channel_name">Media playback</string>
 	<string name="info_incorrect_credentials">Incorrect credentials. Please double-check and try again.</string>
 	<string name="info_invalid_server_address">Invalid server address. Check it and try again.</string>
+	<string name="info_server_switch_needs_logout">To use a different server, log out and log in with its address.</string>
+	<string name="info_server_unreachable">The server did not answer at this address.</string>
 	<string name="notice_initial_sync_failed">Library sync failed. Try Sync now in Data and storage.</string>
 	<string name="title_integrations">Integrations</string>
 	<string name="action_edit_api_key">Edit %1$s API key</string>

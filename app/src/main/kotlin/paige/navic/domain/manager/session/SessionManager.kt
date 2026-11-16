@@ -17,6 +17,7 @@ import dev.zt64.subsonic.client.SubsonicClient
 import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.ui.util.AddressUtil
 import paige.navic.util.Logger
 import paige.navic.util.TTLLruCache
 import paige.navic.util.getEncryptedString
@@ -207,16 +209,18 @@ class SessionManager(
 		)
 	}
 
-	fun updateInstanceUrl(url: String) {
-		val rawUrl = url.trim().removeSuffix("/")
-		val formattedUrl = if (rawUrl.startsWith("https://") || rawUrl.startsWith("http://")) {
-			rawUrl
-		} else {
-			"https://$rawUrl"
-		}
-		if (formattedUrl.isNotBlank() && formattedUrl != instanceUrl) {
-			instanceUrl = formattedUrl
-			refreshClient()
+	/** Moves the current account to another address of the same server; false if it doesn't answer. */
+	suspend fun updateInstanceUrl(url: String): Boolean {
+		val formattedUrl = AddressUtil.normalizeServerUrl(url) ?: return false
+		if (formattedUrl == instanceUrl) return true
+		return try {
+			login(formattedUrl, username, password)
+			true
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			Logger.w(TAG, "New instance URL did not answer", e)
+			false
 		}
 	}
 

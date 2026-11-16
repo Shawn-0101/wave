@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
@@ -47,7 +48,8 @@ fun CoverArt(
 	crossfadeMs: Int = 500,
 	shadowElevation: Dp = 0.dp,
 	interactionSource: MutableInteractionSource? = null,
-	shape: Shape? = null
+	shape: Shape? = null,
+	containerColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
 	val coilPlatformContext = LocalCoilPlatformContext.current
 
@@ -77,7 +79,7 @@ fun CoverArt(
 		.then(if (square) Modifier.aspectRatio(1f) else Modifier)
 		.shadow(shadowElevation, shape)
 		.clip(shape)
-		.background(MaterialTheme.colorScheme.surfaceContainer)
+		.background(containerColor)
 		.then(
 			if (onClick != null)
 				Modifier.combinedClickable(

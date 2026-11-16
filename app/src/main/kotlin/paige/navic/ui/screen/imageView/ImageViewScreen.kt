@@ -166,7 +166,9 @@ fun ImageViewScreen(
 								animatedVisibilityScope = LocalNavAnimatedContentScope.current
 							),
 						crossfadeMs = 0,
-						shape = RectangleShape
+						shape = RectangleShape,
+						// a non-square cover letterboxes onto the viewer's black, not a pale band
+						containerColor = Color.Transparent
 					)
 				}
 				if (loading) {

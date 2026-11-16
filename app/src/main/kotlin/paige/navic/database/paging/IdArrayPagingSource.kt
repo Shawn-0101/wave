@@ -12,10 +12,8 @@ import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.paging.map
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.cancellation.CancellationException
 
 suspend fun <Entity : Any, Domain : Any> createPagedFlow(
@@ -42,48 +40,53 @@ suspend fun <Entity : Any, Domain : Any> createPagedFlow(
 	).flow.map { pagingData -> pagingData.map { toDomain(it) } }
 }
 
-suspend fun <Value : Any> createRandomPagingSourceFactory(
+fun <Value : Any> createRandomPagingSourceFactory(
 	getIds: suspend () -> List<String>,
 	getId: (Value) -> String,
 	fetchByIds: suspend (List<String>) -> List<Value>
-): () -> PagingSource<Int, Value> {
-	return {
-		val shuffledIds = runBlocking(Dispatchers.Default) {
-			getIds().shuffled()
-		}
-		IdArrayPagingSource(
-			ids = shuffledIds,
-			getId = getId,
-			fetchByIds = fetchByIds
-		)
-	}
+): () -> PagingSource<Int, Value> = {
+	// ids are loaded (and shuffled) inside load(), off the main thread
+	IdArrayPagingSource(
+		getIds = { getIds().shuffled() },
+		getId = getId,
+		fetchByIds = fetchByIds
+	)
+}
+
+/**
+ * Index range [start, end) to load. Refresh/append keys mark the first item; prepend keys mark
+ * the item just after the page, so a prepend after a refresh at k loads exactly the items before k.
+ */
+internal fun randomPageRange(key: Int?, loadSize: Int, isPrepend: Boolean, total: Int): Pair<Int, Int> {
+	val start = if (isPrepend) maxOf(0, (key ?: 0) - loadSize) else (key ?: 0).coerceIn(0, total)
+	val end = if (isPrepend) minOf(key ?: 0, total) else minOf(start + loadSize, total)
+	return start to end
 }
 
 class IdArrayPagingSource<Value : Any>(
-	private val ids: List<String>,
+	private val getIds: suspend () -> List<String>,
 	private val getId: (Value) -> String,
 	private val fetchByIds: suspend (List<String>) -> List<Value>
 ) : PagingSource<Int, Value>() {
+	private var ids: List<String>? = null
 
-	override fun getRefreshKey(state: PagingState<Int, Value>): Int? {
-		return state.anchorPosition?.let { anchorPosition ->
-			state.closestPageToPosition(anchorPosition)?.prevKey?.plus(state.config.pageSize)
-				?: state.closestPageToPosition(anchorPosition)?.nextKey?.minus(state.config.pageSize)
-		}
-	}
+	// prevKey holds each page's start index (null for 0), so reload from the anchored page's start
+	override fun getRefreshKey(state: PagingState<Int, Value>): Int? =
+		state.anchorPosition?.let { state.closestPageToPosition(it)?.prevKey ?: 0 }
 
 	override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Value> {
-		val start = params.key ?: 0
-		val end = minOf(start + params.loadSize, ids.size)
-		val pageIds = ids.subList(start.coerceAtMost(end), end)
-
 		return try {
+			val ids = ids ?: getIds().also { ids = it }
+			val (start, end) = randomPageRange(
+				params.key, params.loadSize, params is LoadParams.Prepend, ids.size
+			)
+			val pageIds = ids.subList(start, end)
 			val order = pageIds.withIndex().associate { (i, id) -> id to i }
 			val items = fetchByIds(pageIds).sortedBy { order[getId(it)] ?: Int.MAX_VALUE }
 
 			LoadResult.Page(
 				data = items,
-				prevKey = if (start > 0) maxOf(0, start - params.loadSize) else null,
+				prevKey = if (start > 0) start else null,
 				nextKey = if (end < ids.size) end else null
 			)
 		} catch (e: CancellationException) {

@@ -23,13 +23,16 @@ class LogManager {
 		val reader = process.inputStream.bufferedReader()
 		var id = 0
 
-		while (currentCoroutineContext().isActive) {
-			val nextLine = reader.readLine() ?: break
-			val parsedLine = LogLineParser.parseString(nextLine, id++)
-			emit(parsedLine)
+		// finally: leaving the screen cancels inside emit, which skipped the cleanup and leaked logcat
+		try {
+			while (currentCoroutineContext().isActive) {
+				val nextLine = reader.readLine() ?: break
+				val parsedLine = LogLineParser.parseString(nextLine, id++)
+				emit(parsedLine)
+			}
+		} finally {
+			reader.close()
+			process.destroy()
 		}
-
-		reader.close()
-		process.destroy()
 	}.flowOn(Dispatchers.IO)
 }

@@ -29,5 +29,6 @@ enum class LoginField {
 sealed class LoginEvent {
 	object Success : LoginEvent()
 	object InvalidCredentials : LoginEvent()
+	object InvalidAddress : LoginEvent()
 	data class ValidationFailed(val field: LoginField) : LoginEvent()
 }

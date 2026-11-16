@@ -17,6 +17,7 @@ import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.internal.tls.OkHostnameVerifier
 import paige.navic.domain.manager.runtime.PreferenceManager
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -59,12 +60,16 @@ fun buildOkHttpConfig(
 
 		connectTimeout(3, TimeUnit.SECONDS)
 
-		if (trustAllCerts) {
-			val noopTrustManager = NoopTrustManager()
+		// only the user's own server hosts are known through the resolver; without it, stay strict
+		if (trustAllCerts && dnsResolver is NavicDnsResolver) {
+			val noopTrustManager = NoopTrustManager(dnsResolver::isServerHost)
 			createSSLSocketFactory(
 				arrayOf(noopTrustManager)
 			)?.let {
 				sslSocketFactory(it, noopTrustManager)
+			}
+			hostnameVerifier { host, session ->
+				dnsResolver.isServerHost(host) || OkHostnameVerifier.verify(host, session)
 			}
 		}
 
@@ -132,18 +137,17 @@ fun extractProxyConfigFromUrl(url: String): ProxyConfig? {
 	if (url.startsWith("http")) {
 		return ProxyBuilder.http(url)
 	} else if (url.startsWith("socks")) {
-		val match = PROXY_URL_REGEX.matchEntire(url)
-
-		if (match?.groupValues?.isNotEmpty() == true) {
-			val port = match.groupValues.getOrNull(1)?.toIntOrNull()
-
-			return ProxyBuilder.socks(
-				match.groupValues[0],
-				port ?: 1080
-			)
-		}
+		val (host, port) = parseSocksProxy(url) ?: return null
+		return ProxyBuilder.socks(host, port)
 	}
 	return null
+}
+
+/** Host and port of a socks4/5 proxy URL; the port defaults to 1080. */
+fun parseSocksProxy(url: String): Pair<String, Int>? {
+	val match = Regex("^socks[45]?://([^:/]+)(?::(\\d{1,5}))?/?$").matchEntire(url.trim()) ?: return null
+	val port = match.groupValues[2].toIntOrNull() ?: 1080
+	return (match.groupValues[1] to port).takeIf { port in 1..65535 }
 }
 
 fun createHttpClientWithPreferences(

@@ -155,7 +155,7 @@ private fun CustomOptions() {
 		OutlinedTextField(
 			value = wifiInput,
 			onValueChange = { newValue ->
-				if (newValue.isEmpty() || newValue.all { it.isDigit() }) {
+				if (newValue.length <= 6 && newValue.all { it.isDigit() }) {
 					wifiInput = newValue
 					preferenceManager.customDownloadMaxBitrate =
 						newValue.toIntOrNull() ?: 0

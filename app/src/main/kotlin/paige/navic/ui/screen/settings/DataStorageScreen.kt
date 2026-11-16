@@ -109,6 +109,8 @@ fun SettingsDataStorageScreen() {
 
 	var showLibraryDownloadDialog by remember { mutableStateOf(false) }
 	var showConfirmDeletionDialog by rememberSaveable { mutableStateOf(false) }
+	// label of the danger-zone action awaiting confirmation
+	var pendingDangerAction by rememberSaveable { mutableStateOf<Int?>(null) }
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
 	val isDownloadingLibrary by viewModel.isDownloadingLibrary.collectAsStateWithLifecycle()
 	val libraryDownloadProgress by viewModel.libraryDownloadProgress.collectAsStateWithLifecycle()
@@ -186,6 +188,35 @@ fun SettingsDataStorageScreen() {
 		showDialog = showLibraryDownloadDialog,
 		onDismissRequest = { showLibraryDownloadDialog = false }
 	)
+
+	pendingDangerAction?.let { action ->
+		FormDialog(
+			onDismissRequest = { pendingDangerAction = null },
+			title = { Text(stringResource(action)) },
+			content = { Text(stringResource(R.string.info_action_cannot_be_undone)) },
+			buttons = {
+				SegmentedListButton(
+					modifier = Modifier.fillMaxWidth(),
+					onClick = {
+						if (action == R.string.action_rebuild_database) viewModel.rebuildDatabase()
+						else viewModel.removeAllActions()
+						pendingDangerAction = null
+					},
+					shapes = SegmentedListButtonDefaults.shapes(index = 0, count = 2),
+					colors = SegmentedListButtonDefaults.primaryColors()
+				) {
+					Text(stringResource(action))
+				}
+				SegmentedListButton(
+					modifier = Modifier.fillMaxWidth(),
+					onClick = { pendingDangerAction = null },
+					shapes = SegmentedListButtonDefaults.shapes(index = 1, count = 2)
+				) {
+					Text(stringResource(R.string.action_cancel))
+				}
+			}
+		)
+	}
 
 	pendingDownloadStorage?.let { target ->
 		FormDialog(
@@ -505,7 +536,7 @@ fun SettingsDataStorageScreen() {
 						colors = SegmentedListItemDefaults.segmentedErrorColors()
 					)
 					SegmentedListItem(
-						onClick = viewModel::removeAllActions,
+						onClick = { pendingDangerAction = R.string.action_clear_pending_actions },
 						content = { Text(stringResource(R.string.action_clear_pending_actions)) },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 5),
 						colors = SegmentedListItemDefaults.segmentedErrorColors()
@@ -519,7 +550,7 @@ fun SettingsDataStorageScreen() {
 						colors = SegmentedListItemDefaults.segmentedErrorColors()
 					)
 					SegmentedListItem(
-						onClick = viewModel::rebuildDatabase,
+						onClick = { pendingDangerAction = R.string.action_rebuild_database },
 						enabled = isReachable,
 						content = { Text(stringResource(R.string.action_rebuild_database)) },
 						supportingContent = { Text(stringResource(R.string.subtitle_rebuild_database)) },

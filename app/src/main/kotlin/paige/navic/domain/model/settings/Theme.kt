@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import org.koin.compose.koinInject
 import paige.navic.R
@@ -88,7 +87,7 @@ enum class Theme(val title: Int) {
 				value = preferenceManager.paletteAccentV
 			),
 			isDark = isDark,
-			specVersion = ColorSpec.SpecVersion.SPEC_2025,
+			specVersion = preferenceManager.paletteSpec,
 			style = preferenceManager.paletteStyle,
 			isAmoled = preferenceManager.amoled
 		)

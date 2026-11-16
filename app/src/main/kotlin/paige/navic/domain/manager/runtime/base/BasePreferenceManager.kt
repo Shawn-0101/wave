@@ -134,7 +134,8 @@ abstract class BasePreferenceManager(
 
 
 	protected inline fun <reified T> encryptedJsonPreference(defaultValue: T): PreferenceProvider<T> {
-		return jsonPreference(null, defaultValue)
+		// existing plaintext values are re-encrypted on first read by getEncryptedString
+		return encryptedJsonPreference(null, defaultValue)
 	}
 
 	protected inline fun <reified T> encryptedJsonPreference(key: String?, defaultValue: T): PreferenceProvider<T> {

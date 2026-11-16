@@ -14,4 +14,21 @@
 				tools:ignore="AcceptsUserCertificates" />
 		</trust-anchors>
 	</base-config>
+	<!--
+		third-party services carry tokens and API keys: https only,
+		system certificates only, whatever the base config allows
+	-->
+	<domain-config cleartextTrafficPermitted="false">
+		<domain includeSubdomains="true">listenbrainz.org</domain>
+		<domain includeSubdomains="true">musicbrainz.org</domain>
+		<domain includeSubdomains="true">catbox.moe</domain>
+		<domain includeSubdomains="true">imgbb.com</domain>
+		<domain includeSubdomains="true">freeimage.host</domain>
+		<domain includeSubdomains="true">github.com</domain>
+		<domain includeSubdomains="true">codeberg.org</domain>
+		<domain includeSubdomains="true">lrclib.net</domain>
+		<trust-anchors>
+			<certificates src="system" />
+		</trust-anchors>
+	</domain-config>
 </network-security-config>

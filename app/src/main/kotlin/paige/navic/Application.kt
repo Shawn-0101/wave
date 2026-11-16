@@ -28,7 +28,10 @@ class Application : android.app.Application(), KoinComponent {
 			return
 		}
 
-		Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+		// chained so the system still records the crash (and the process dies) when the
+		// crash screen can't start, e.g. from the background
+		val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+		Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
 			try {
 				val intent = Intent(this, CrashActivity::class.java).apply {
 					putExtra("stacktrace", Log.getStackTraceString(throwable))
@@ -38,7 +41,7 @@ class Application : android.app.Application(), KoinComponent {
 			} catch (e: Exception) {
 				Log.e("Application", "failed to start CrashActivity", e)
 			} finally {
-				exitProcess(1)
+				previousHandler?.uncaughtException(thread, throwable) ?: exitProcess(1)
 			}
 		}
 

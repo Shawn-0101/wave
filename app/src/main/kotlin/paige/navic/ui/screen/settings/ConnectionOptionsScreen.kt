@@ -19,6 +19,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import paige.navic.domain.manager.session.SessionState
+import paige.navic.ui.util.AddressUtil
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,21 +62,43 @@ fun SettingsConnectionOptionsScreen() {
 	val preferenceManager = koinInject<PreferenceManager>()
 	val exoStateHolder = koinInject<ExoStateHolder>()
 
+	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
+	val scope = rememberCoroutineScope()
+
 	var instanceUrlField by remember(sessionManager.instanceUrl) {
 		mutableStateOf(sessionManager.instanceUrl)
 	}
-	val instanceUrlHasErrors by remember {
-		derivedStateOf {
-			instanceUrlField.isBlank()
+	var instanceUrlError by remember { mutableStateOf<Int?>(null) }
+	// applied on Done or focus loss, only for the same host and only once the server answers
+	val applyInstanceUrl: () -> Unit = {
+		val normalized = AddressUtil.normalizeServerUrl(instanceUrlField)
+		when {
+			normalized == null -> instanceUrlError = R.string.info_invalid_server_address
+			normalized == sessionManager.instanceUrl -> instanceUrlError = null
+			normalized.toHttpUrlOrNull()?.host != sessionManager.instanceUrl.toHttpUrlOrNull()?.host ->
+				instanceUrlError = R.string.info_server_switch_needs_logout
+			else -> scope.launch {
+				if (sessionManager.updateInstanceUrl(normalized)) {
+					instanceUrlError = null
+					instanceUrlField = sessionManager.instanceUrl
+					exoStateHolder.reloadNetworkDataSource()
+				} else {
+					instanceUrlError = R.string.info_server_unreachable
+				}
+			}
 		}
 	}
-	val applyInstanceUrl = {
-		val trimmed = instanceUrlField.trim()
-		if (trimmed.isNotBlank()) {
-			sessionManager.updateInstanceUrl(trimmed)
-			instanceUrlField = sessionManager.instanceUrl
+
+	var networkDirty by remember { mutableStateOf(false) }
+	val applyNetworkChanges = {
+		if (networkDirty) {
+			networkDirty = false
+			sessionManager.refreshClient()
+			exoStateHolder.reloadNetworkDataSource()
 		}
 	}
+	// reloading the stream on every keystroke made playback stutter
+	DisposableEffect(Unit) { onDispose { applyNetworkChanges() } }
 
 	var proxyUrlField by remember {
 		mutableStateOf(preferenceManager.proxyUrl)
@@ -83,8 +112,7 @@ fun SettingsConnectionOptionsScreen() {
 		proxyUrlField = url
 		if (PROXY_URL_REGEX.matches(proxyUrlField) || proxyUrlField.isBlank()) {
 			preferenceManager.proxyUrl = url
-			sessionManager.refreshClient()
-			exoStateHolder.reloadNetworkDataSource()
+			networkDirty = true
 		}
 	}
 
@@ -94,8 +122,8 @@ fun SettingsConnectionOptionsScreen() {
 	val updateSslNoop: (Boolean) -> Unit = { bool ->
 		sslNoopChecked = bool
 		preferenceManager.dangerousSslNoopEnabled = bool
-		sessionManager.refreshClient()
-		exoStateHolder.reloadNetworkDataSource()
+		networkDirty = true
+		applyNetworkChanges()
 	}
 
 	Scaffold(
@@ -112,7 +140,8 @@ fun SettingsConnectionOptionsScreen() {
 				verticalArrangement = Arrangement.spacedBy(SettingsGroupDefaults.GapBetweenGroups)
 			) {
 				SettingsGroup {
-					OutlinedTextField(
+					// the login form owns the address before sign-in; afterwards a new host needs a fresh login
+					if (sessionState !is SessionState.Unauthenticated) OutlinedTextField(
 						modifier = Modifier
 							.fillMaxWidth()
 							.onFocusChanged { focusState ->
@@ -122,17 +151,8 @@ fun SettingsConnectionOptionsScreen() {
 							},
 						singleLine = true,
 						value = instanceUrlField,
-						onValueChange = { newValue ->
-							instanceUrlField = newValue
-							val trimmed = newValue.trim()
-							if (trimmed.isNotBlank() && (trimmed.startsWith("http://") || trimmed.startsWith(
-									"https://"
-								))
-							) {
-								sessionManager.updateInstanceUrl(trimmed)
-							}
-						},
-						isError = instanceUrlHasErrors,
+						onValueChange = { instanceUrlField = it },
+						isError = instanceUrlError != null,
 						label = { Text(stringResource(R.string.option_account_instance)) },
 						placeholder = { Text(stringResource(R.string.option_account_instance)) },
 						keyboardOptions = KeyboardOptions(
@@ -144,9 +164,7 @@ fun SettingsConnectionOptionsScreen() {
 							onDone = { applyInstanceUrl() }
 						),
 						supportingText = {
-							if (instanceUrlHasErrors) {
-								Text(stringResource(R.string.info_incorrect_instance_url_format))
-							}
+							instanceUrlError?.let { Text(stringResource(it)) }
 						}
 					)
 					OutlinedTextField(
@@ -154,6 +172,8 @@ fun SettingsConnectionOptionsScreen() {
 						singleLine = true,
 						value = proxyUrlField,
 						onValueChange = updateProxyUrl,
+						keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+						keyboardActions = KeyboardActions(onDone = { applyNetworkChanges() }),
 						isError = proxyUrlHasErrors,
 						label = { Text(stringResource(R.string.option_proxy_url)) },
 						placeholder = { Text(stringResource(R.string.info_proxy_url_placeholder)) },

@@ -31,8 +31,8 @@ class CoverArtUploadManager(
 	private val settings: Settings,
 	dnsResolver: NavicDnsResolver
 ) {
+	// third-party upload hosts: never covered by "Ignore SSL certificates"
 	private val client = createHttpClient(
-		trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
 		proxyUrl = preferenceManager.proxyUrl,
 		dnsResolver = dnsResolver
 	)

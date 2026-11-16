@@ -53,7 +53,7 @@ object MimeTypeUtils {
 
 fun ByteArray.toCoverArtImage(): CoverArtImage? {
 	val mimetype = MimeTypeUtils.detectFromMagic(
-		this.slice(0..2048).toByteArray()
+		copyOf(minOf(size, 2048))
 	)?.split("/")?.takeIf { it.size > 1 }
 
 	val contentType = mimetype?.let {

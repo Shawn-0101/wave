@@ -165,6 +165,7 @@
 	<string name="option_now_playing_slider_style_slim">Slim</string>
 	<string name="option_now_playing_slider_style_yoyo">Yoyo</string>
 	<string name="option_swipe_to_skip">Swipe to change songs</string>
+	<string name="info_custom_bitrate_all_networks">Used on Wi-Fi and mobile data</string>
 	<string name="subtitle_swipe_to_skip">On the artwork and the mini player</string>
 	<string name="option_swipe_to_dismiss">Swipe to dismiss</string>
 	<string name="option_hide_bottom_bar_if_idle">Hide if idle</string>

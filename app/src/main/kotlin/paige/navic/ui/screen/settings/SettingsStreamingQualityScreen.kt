@@ -213,7 +213,7 @@ private fun CustomOptions(enabled: Boolean) {
 		OutlinedTextField(
 			value = bitrateInput,
 			onValueChange = { newValue ->
-				if (newValue.isEmpty() || newValue.all { it.isDigit() }) {
+				if (newValue.length <= 6 && newValue.all { it.isDigit() }) {
 					bitrateInput = newValue
 					preferenceManager.customMaxBitrate =
 						newValue.toIntOrNull() ?: 0
@@ -221,6 +221,7 @@ private fun CustomOptions(enabled: Boolean) {
 			},
 			label = { Text(stringResource(R.string.option_max_bitrate)) },
 			placeholder = { Text("0") },
+			supportingText = { Text(stringResource(R.string.info_custom_bitrate_all_networks)) },
 			keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
 			modifier = Modifier.fillMaxWidth(),
 			enabled = enabled,

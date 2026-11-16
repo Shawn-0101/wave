@@ -475,6 +475,7 @@
 	<string name="subtitle_rebuild_database">Wipes all local metadata and forces a fresh sync</string>
 
 	<string name="notice_deleted_playlist">Playlist deleted.</string>
+	<string name="notice_sync_action_rejected">The server refused an offline change, so it was skipped.</string>
 	<string name="notice_deleted_share">Share deleted.</string>
 	<string name="notice_deleted_radio">Radio deleted.</string>
 	<string name="notice_created_playlist">Playlist %1$s created.</string>

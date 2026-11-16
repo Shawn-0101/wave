@@ -6,15 +6,33 @@
 
 package paige.navic.domain.sync
 
+import dev.zt64.subsonic.api.model.SubsonicErrorCode
+import dev.zt64.subsonic.api.model.SubsonicException
 import kotlinx.coroutines.CancellationException
+import paige.navic.R
 import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.util.Logger
+
+/**
+ * True when the server rejected this one action for good (gone, not allowed, bad request),
+ * so retrying can never succeed. Auth/version/licence errors affect every action, so those
+ * keep the queue and are retried once the account is fixed.
+ */
+internal fun isPermanentSyncError(e: Throwable): Boolean =
+	e is SubsonicException && e.code in setOf(
+		SubsonicErrorCode.GENERIC,
+		SubsonicErrorCode.REQUIRED_PARAMETER_MISSING,
+		SubsonicErrorCode.UNAUTHORIZED,
+		SubsonicErrorCode.DATA_NOT_FOUND
+	)
 
 class SyncActionProcessor(
 	private val syncDao: SyncActionDao,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val snackBarManager: SnackBarManager
 ) {
 	suspend fun processPending(): Result<Unit> {
 		try {
@@ -23,24 +41,35 @@ class SyncActionProcessor(
 				if (actions.isEmpty()) return Result.success(Unit)
 
 				for ((id, actionType, itemId, time) in actions) {
-					when (actionType) {
-						SyncActionType.STAR -> sessionManager.api.star(itemId)
-						SyncActionType.UNSTAR -> sessionManager.api.unstar(itemId)
-						SyncActionType.DELETE_PLAYLIST ->
-							sessionManager.api.deletePlaylist(itemId)
+					try {
+						when (actionType) {
+							SyncActionType.STAR -> sessionManager.api.star(itemId)
+							SyncActionType.UNSTAR -> sessionManager.api.unstar(itemId)
+							SyncActionType.DELETE_PLAYLIST ->
+								sessionManager.api.deletePlaylist(itemId)
 
-						SyncActionType.SCROBBLE -> sessionManager.api.scrobble(
-							itemId,
-							submission = true,
-							time = time
-						)
+							SyncActionType.SCROBBLE -> sessionManager.api.scrobble(
+								itemId,
+								submission = true,
+								time = time
+							)
 
-						SyncActionType.STAR_0 -> sessionManager.api.setRating(itemId, 0)
-						SyncActionType.STAR_1 -> sessionManager.api.setRating(itemId, 1)
-						SyncActionType.STAR_2 -> sessionManager.api.setRating(itemId, 2)
-						SyncActionType.STAR_3 -> sessionManager.api.setRating(itemId, 3)
-						SyncActionType.STAR_4 -> sessionManager.api.setRating(itemId, 4)
-						SyncActionType.STAR_5 -> sessionManager.api.setRating(itemId, 5)
+							SyncActionType.STAR_0 -> sessionManager.api.setRating(itemId, 0)
+							SyncActionType.STAR_1 -> sessionManager.api.setRating(itemId, 1)
+							SyncActionType.STAR_2 -> sessionManager.api.setRating(itemId, 2)
+							SyncActionType.STAR_3 -> sessionManager.api.setRating(itemId, 3)
+							SyncActionType.STAR_4 -> sessionManager.api.setRating(itemId, 4)
+							SyncActionType.STAR_5 -> sessionManager.api.setRating(itemId, 5)
+						}
+					} catch (e: CancellationException) {
+						throw e
+					} catch (e: Exception) {
+						if (!isPermanentSyncError(e)) throw e
+						// drop it so it can't block every later action in the queue
+						syncDao.removeAction(id)
+						Logger.e("SyncActionProcessor", "Server rejected $actionType for $itemId, dropped", e)
+						snackBarManager.notify(R.string.notice_sync_action_rejected)
+						continue
 					}
 
 					syncDao.removeAction(id)

@@ -9,6 +9,8 @@ package paige.navic.ui.screen.playlist.dialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -68,9 +70,22 @@ private fun readAsJpeg(context: Context, uri: Uri): ByteArray {
 	val options = BitmapFactory.Options().apply {
 		inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, MAX_IMAGE_SIZE)
 	}
-	val bitmap = context.contentResolver.openInputStream(uri).use {
+	val decoded = context.contentResolver.openInputStream(uri).use {
 		BitmapFactory.decodeStream(it, null, options)
 	} ?: error("Could not read the selected image")
+	// BitmapFactory ignores EXIF, so camera portraits would upload sideways
+	// shortcut: mirrored orientations (2, 4, 5, 7) are not flipped; front-camera selfies rarely use them
+	val degrees = context.contentResolver.openInputStream(uri)?.use {
+		when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+			ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+			ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+			ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+			else -> 0f
+		}
+	} ?: 0f
+	val bitmap = if (degrees == 0f) decoded else Bitmap.createBitmap(
+		decoded, 0, 0, decoded.width, decoded.height, Matrix().apply { postRotate(degrees) }, true
+	).also { if (it !== decoded) decoded.recycle() }
 	return ByteArrayOutputStream().use { output ->
 		bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
 		bitmap.recycle()
@@ -100,14 +115,18 @@ fun PlaylistEditDialog(
 		saving = true
 		failed = false
 		scope.launch {
+			var changed = false
 			try {
 				val newName = name.trim()
-				if (newName != playlist.name) repository.renamePlaylist(playlist.id, newName)
+				if (newName != playlist.name) {
+					repository.renamePlaylist(playlist.id, newName)
+					changed = true
+				}
 				image?.let { uri ->
 					val jpeg = withContext(Dispatchers.IO) { readAsJpeg(context, uri) }
 					repository.setPlaylistImage(playlist.id, jpeg)
+					changed = true
 				}
-				onSaved()
 				onDismissRequest()
 			} catch (e: Exception) {
 				if (e is CancellationException) throw e
@@ -115,6 +134,8 @@ fun PlaylistEditDialog(
 				failed = true
 			} finally {
 				saving = false
+				// refresh even if only the rename got through before the photo failed
+				if (changed) onSaved()
 			}
 		}
 	}

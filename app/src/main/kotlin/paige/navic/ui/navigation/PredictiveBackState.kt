@@ -6,6 +6,8 @@
 
 package paige.navic.ui.navigation
 
+import org.koin.compose.koinInject
+import paige.navic.domain.manager.runtime.PreferenceManager
 import androidx.compose.animation.core.EaseOutExpo
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.runtime.Composable
@@ -74,6 +76,11 @@ fun rememberPredictiveBackState(
 	val animatedOffset by animateOffsetAsState(
 		targetValue = Offset(x = offsetX, y = offsetY)
 	)
+
+	// back still works; only the gesture animation follows the Appearance toggle
+	if (!koinInject<PreferenceManager>().enablePredictiveBackAnimations) {
+		return PredictiveBackState(offsetX = 0f, offsetY = 0f, scale = 1f)
+	}
 
 	return PredictiveBackState(
 		offsetX = animatedOffset.x * easedProgress,

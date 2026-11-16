@@ -79,8 +79,14 @@ fun ForYouScreen() {
 					action = stringResource(R.string.action_retry),
 					onAction = viewModel::load
 				)
-				ForYouState.Failed -> Message(
-					text = stringResource(R.string.for_you_failed),
+				is ForYouState.Failed -> Message(
+					text = stringResource(
+						when (current.reason) {
+							ForYouError.TokenInvalid -> R.string.for_you_token_invalid
+							ForYouError.RateLimited -> R.string.for_you_rate_limited
+							ForYouError.Connection -> R.string.for_you_failed
+						}
+					),
 					action = stringResource(R.string.action_retry),
 					onAction = viewModel::load
 				)

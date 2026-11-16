@@ -260,13 +260,17 @@ class ListenBrainzRepository(
 		val seeds = albums.mapNotNull { it.artistName?.takeIf(String::isNotBlank) }
 			.distinct()
 			.take(RADIO_SEED_ARTISTS)
-		return interleave(seeds.map { artist ->
-			// An artist ListenBrainz doesn't know just contributes nothing.
-			runCatching {
+		return interleave(successesOrThrow(seeds.map { artist ->
+			attempt {
 				val prompt = URLEncoder.encode(radioPrompt(artist), "UTF-8")
-				parseRadioTracks(listenBrainzGet("$API_URL/explore/lb-radio?prompt=$prompt&mode=easy"))
-			}.getOrDefault(emptyList())
-		})
+				try {
+					parseRadioTracks(listenBrainzGet("$API_URL/explore/lb-radio?prompt=$prompt&mode=easy"))
+				} catch (e: ListenBrainzException) {
+					// An artist ListenBrainz doesn't know just contributes nothing.
+					if (e.status == 400 || e.status == 404) emptyList() else throw e
+				}
+			}
+		}))
 	}
 
 	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? =

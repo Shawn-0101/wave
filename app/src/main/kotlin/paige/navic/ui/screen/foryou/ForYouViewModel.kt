@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import paige.navic.domain.repository.ListenBrainzException
 import paige.navic.domain.repository.ListenBrainzRepository
 import paige.navic.domain.repository.Recommendations
 import paige.navic.util.Logger
@@ -21,8 +22,16 @@ sealed interface ForYouState {
 	data object Loading : ForYouState
 	data object NotLinked : ForYouState
 	data object Empty : ForYouState
-	data object Failed : ForYouState
+	data class Failed(val reason: ForYouError) : ForYouState
 	data class Ready(val recommendations: Recommendations) : ForYouState
+}
+
+enum class ForYouError { TokenInvalid, RateLimited, Connection }
+
+internal fun forYouError(e: Throwable): ForYouError = when ((e as? ListenBrainzException)?.status) {
+	401, 403 -> ForYouError.TokenInvalid
+	429 -> ForYouError.RateLimited
+	else -> ForYouError.Connection
 }
 
 class ForYouViewModel(
@@ -37,7 +46,7 @@ class ForYouViewModel(
 
 	/** Reloads unless recommendations are showing or loading. */
 	fun reloadIfStale() {
-		if (_state.value == ForYouState.NotLinked || _state.value == ForYouState.Failed) load()
+		if (_state.value == ForYouState.NotLinked || _state.value is ForYouState.Failed) load()
 	}
 
 	fun load() {
@@ -57,7 +66,7 @@ class ForYouViewModel(
 			} catch (e: Exception) {
 				if (e is CancellationException) throw e
 				Logger.e("ForYouViewModel", "Failed to load recommendations", e)
-				ForYouState.Failed
+				ForYouState.Failed(forYouError(e))
 			}
 		}
 	}

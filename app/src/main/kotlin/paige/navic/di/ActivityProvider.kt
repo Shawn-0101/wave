@@ -31,7 +31,8 @@ class ActivityProvider(application: Application) : Application.ActivityLifecycle
 	}
 
 	override fun onActivityDestroyed(activity: Activity) {
-		activeActivity = null
+		// a recreated activity may already have resumed; only drop the one being destroyed
+		if (activeActivity === activity) activeActivity = null
 	}
 
 	init {

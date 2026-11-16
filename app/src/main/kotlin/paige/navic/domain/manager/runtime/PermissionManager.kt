@@ -14,8 +14,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import paige.navic.di.ActivityProvider
 import java.util.UUID
@@ -25,18 +25,21 @@ class PermissionManager(
 	private val context: Context,
 	private val activities: ActivityProvider
 ) {
-	private var pendingContinuation: CancellableContinuation<Boolean>? = null
-	private var permissionLauncher = run {
-		val activity = activities.get<ComponentActivity>()
-		activity.activityResultRegistry.register(
-			key = UUID.randomUUID().toString(),
-			contract = ActivityResultContracts.RequestPermission(),
-			callback = { isGranted ->
-				pendingContinuation?.resume(isGranted)
-				pendingContinuation = null
-			},
-		)
-	}
+	/** Registers against the activity alive at call time, so a recreated activity still gets the result. */
+	private suspend fun request(permission: String): Boolean =
+		suspendCancellableCoroutine { continuation ->
+			val registry = activities.get<ComponentActivity>().activityResultRegistry
+			lateinit var launcher: ActivityResultLauncher<String>
+			launcher = registry.register(
+				UUID.randomUUID().toString(),
+				ActivityResultContracts.RequestPermission()
+			) { isGranted ->
+				launcher.unregister()
+				if (continuation.isActive) continuation.resume(isGranted)
+			}
+			continuation.invokeOnCancellation { launcher.unregister() }
+			launcher.launch(permission)
+		}
 
 	fun openPermissionsSettings() {
 		val activity = activities.get<ComponentActivity>()
@@ -56,13 +59,7 @@ class PermissionManager(
 			Manifest.permission.ACCESS_LOCAL_NETWORK
 		) == PackageManager.PERMISSION_GRANTED
 
-		return alreadyGranted || suspendCancellableCoroutine { continuation ->
-			pendingContinuation = continuation
-			continuation.invokeOnCancellation {
-				pendingContinuation = null
-			}
-			permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-		}
+		return alreadyGranted || request(Manifest.permission.ACCESS_LOCAL_NETWORK)
 	}
 
 	suspend fun requestNotificationsPermission(): Boolean {
@@ -74,12 +71,6 @@ class PermissionManager(
 			Manifest.permission.POST_NOTIFICATIONS
 		) == PackageManager.PERMISSION_GRANTED
 
-		return alreadyGranted || suspendCancellableCoroutine { continuation ->
-			pendingContinuation = continuation
-			continuation.invokeOnCancellation {
-				pendingContinuation = null
-			}
-			permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-		}
+		return alreadyGranted || request(Manifest.permission.POST_NOTIFICATIONS)
 	}
 }

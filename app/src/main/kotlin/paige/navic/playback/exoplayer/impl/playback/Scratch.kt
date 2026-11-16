@@ -29,13 +29,15 @@ object ScratchTape {
 	var written = 0L
 		private set
 
-	private var samples = ShortArray(0)
-	private var capacity = 0
+	/** Samples and their size swap together, so the scratch thread never pairs a new size with an old buffer. */
+	private class Tape(val samples: ShortArray, val capacity: Int)
+
+	@Volatile
+	private var tape = Tape(ShortArray(0), 0)
 
 	fun configure(rate: Int) {
 		if (rate != sampleRate) {
-			capacity = rate * SECONDS
-			samples = ShortArray(capacity * 2)
+			tape = Tape(ShortArray(rate * SECONDS * 2), rate * SECONDS)
 			sampleRate = rate
 		}
 		written = 0
@@ -46,7 +48,10 @@ object ScratchTape {
 	}
 
 	fun write(left: Float, right: Float) {
+		val tape = tape
+		val capacity = tape.capacity
 		if (capacity == 0) return
+		val samples = tape.samples
 		val index = ((written % capacity) * 2).toInt()
 		samples[index] = (left.coerceIn(-1f, 1f) * 32767).toInt().toShort()
 		samples[index + 1] = (right.coerceIn(-1f, 1f) * 32767).toInt().toShort()
@@ -54,7 +59,7 @@ object ScratchTape {
 	}
 
 	/** Oldest frame still on the tape. */
-	val firstFrame: Long get() = (written - capacity).coerceAtLeast(0L)
+	val firstFrame: Long get() = (written - tape.capacity).coerceAtLeast(0L)
 
 	/** The frame the listener is hearing now: the tape runs ahead of the speaker by the output latency. */
 	fun heardFrame(): Long = (written - sampleRate * AudioLevelMeter.HEARD_DELAY_NANOS / 1_000_000_000L)
@@ -62,8 +67,11 @@ object ScratchTape {
 
 	/** Reads a stereo frame at a fractional [position]; returns false when it isn't on the tape. */
 	fun read(position: Double, out: FloatArray): Boolean {
+		val tape = tape
+		val capacity = tape.capacity
+		val samples = tape.samples
 		val frame = position.toLong()
-		if (frame < firstFrame || frame + 1 >= written || capacity == 0) return false
+		if (frame < (written - capacity).coerceAtLeast(0L) || frame + 1 >= written || capacity == 0) return false
 		val t = (position - frame).toFloat()
 		val a = ((frame % capacity) * 2).toInt()
 		val b = (((frame + 1) % capacity) * 2).toInt()
@@ -116,6 +124,15 @@ class Scratcher {
 	}
 
 	private fun render(rate: Int) {
+		// A scratch glitch must never take the whole app down.
+		try {
+			renderUnsafe(rate)
+		} catch (e: Throwable) {
+			running = false
+		}
+	}
+
+	private fun renderUnsafe(rate: Int) {
 		Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
 		val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
 		val track = AudioTrack.Builder()

@@ -20,12 +20,14 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -44,6 +46,7 @@ import paige.navic.util.insertEncryptedString
 import paige.navic.util.network.NavicDnsResolver
 import paige.navic.util.network.createHttpClient
 import java.text.Normalizer
+import kotlin.time.Duration.Companion.seconds
 
 data class RecommendedTrack(
 	val title: String,
@@ -254,8 +257,15 @@ class ListenBrainzRepository(
 			.firstOrNull { isSameTrack(it.title, it.artistName, track) }
 
 	private suspend fun listenBrainzGet(url: String): String {
-		val response = listenBrainz.get(url) {
+		suspend fun fetch() = listenBrainz.get(url) {
 			if (token.isNotEmpty()) header(HttpHeaders.Authorization, "Token $token")
+		}
+		var response = fetch()
+		if (response.status == HttpStatusCode.TooManyRequests) {
+			// One retry after the wait LB asks for, capped so the page doesn't hang.
+			val wait = response.headers["X-RateLimit-Reset-In"]?.toLongOrNull() ?: 1
+			delay(wait.coerceIn(1, 10).seconds)
+			response = fetch()
 		}
 		if (!response.status.isSuccess()) throw ListenBrainzException(response.status.value)
 		// LB answers 204 when it has nothing yet; parsers read "{}" as empty.

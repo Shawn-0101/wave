@@ -12,6 +12,8 @@ import androidx.paging.PagingData
 import androidx.paging.map
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.SongDao
@@ -32,6 +34,17 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 import dev.zt64.subsonic.api.model.AlbumInfo as ApiAlbumInfo
 
+/** The album or playlist is not in the library any more (deleted here, elsewhere, or by sync). */
+class CollectionNotFoundException(id: String) :
+	IllegalStateException("Collection ID $id is neither a known album or playlist")
+
+/** Position of the row at the tapped index if it still holds [songId], else the song's first position. */
+internal fun pickRemovalPosition(
+	rowAtIndex: Pair<String, Int>?,
+	songId: String,
+	songPositions: List<Int>
+): Int? = rowAtIndex?.takeIf { it.first == songId }?.second ?: songPositions.firstOrNull()
+
 class CollectionRepository(
 	private val albumDao: AlbumDao,
 	private val playlistDao: PlaylistDao,
@@ -43,7 +56,7 @@ class CollectionRepository(
 	suspend fun getLocalData(collectionId: String): DomainSongCollection {
 		return albumDao.getAlbumById(collectionId)?.toDomainModel()
 			?: playlistDao.getPlaylistById(collectionId)?.toDomainModel()
-			?: error("Collection ID $collectionId is neither a known album or playlist")
+			?: throw CollectionNotFoundException(collectionId)
 	}
 
 	private suspend fun refreshLocalData(collectionId: String): DomainSongCollection {
@@ -56,9 +69,7 @@ class CollectionRepository(
 			}
 
 			is DomainPlaylist -> {
-				val playlist = sessionManager.api.getPlaylist(collection.id)
-				playlistDao.insertPlaylist(playlist.toEntity())
-				dbRepository.syncPlaylistSongs(collection.id)
+				dbRepository.syncPlaylist(collection.id).getOrThrow()
 			}
 		}
 		return getLocalData(collectionId)
@@ -88,15 +99,37 @@ class CollectionRepository(
 		return sessionManager.api.getAlbumInfoID3(albumId)
 	}
 
-	suspend fun removeSongFromPlaylist(playlistId: String, position: Int) {
-		sessionManager.api.updatePlaylist(
-			id = playlistId,
-			songIndicesToRemove = listOf(position)
-		)
-	}
+	private val removeMutex = Mutex()
+
+	/**
+	 * Removes the row shown at [index] (holding [songId]). Sends the stored server position,
+	 * not the screen index, and updates the local copy first so a quick second removal
+	 * sees already-shifted positions. Serialised so server and local indices stay in step.
+	 */
+	suspend fun removeSongFromPlaylist(playlistId: String, index: Int, songId: String): Unit =
+		removeMutex.withLock {
+			val position = pickRemovalPosition(
+				playlistDao.getVisibleCrossRefAt(playlistId, index)?.let { it.songId to it.position },
+				songId,
+				playlistDao.getSongPositions(playlistId, songId)
+			) ?: return@withLock
+			playlistDao.removeSongAt(playlistId, position)
+			try {
+				sessionManager.api.updatePlaylist(
+					id = playlistId,
+					songIndicesToRemove = listOf(position)
+				)
+			} finally {
+				// on failure this restores the server's copy; on success it confirms it
+				dbRepository.syncPlaylistSongs(playlistId)
+			}
+			Unit
+		}
 
 	suspend fun renamePlaylist(playlistId: String, name: String) {
 		sessionManager.api.updatePlaylist(id = playlistId, name = name)
+		// so the list and an open playlist page show the new name without a pull-to-refresh
+		dbRepository.syncPlaylist(playlistId)
 	}
 
 	suspend fun setPlaylistImage(playlistId: String, jpeg: ByteArray) {
@@ -118,6 +151,7 @@ class CollectionRepository(
 			}
 			check(response.status.isSuccess()) { "Image upload returned ${response.status.value}" }
 		}
+		dbRepository.syncPlaylist(playlistId)
 	}
 
 	fun getPagedPlaylistSongs(playlistId: String): Flow<PagingData<DomainSong>> {

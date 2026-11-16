@@ -42,6 +42,7 @@ import paige.navic.util.Logger
 import kotlin.coroutines.cancellation.CancellationException
 import dev.zt64.subsonic.api.model.Album as ApiAlbum
 import dev.zt64.subsonic.api.model.AlbumListType as ApiAlbumListType
+import dev.zt64.subsonic.api.model.Playlist as ApiPlaylist
 
 class DbRepository(
 	private val albumDao: AlbumDao,
@@ -306,6 +307,22 @@ class DbRepository(
 				throw e
 			}
 		}
+		writePlaylistSongs(playlist)
+	}
+
+	/** Fetches one playlist and stores it with its songs, e.g. right after the user changed it. */
+	suspend fun syncPlaylist(playlistId: String): Result<Unit> = runDbOp {
+		storePlaylist(sessionManager.api.getPlaylist(playlistId))
+	}
+
+	/** Stores a playlist the server just returned (row first: its REPLACE cascades the old songs). */
+	suspend fun storePlaylist(playlist: ApiPlaylist) {
+		playlistDao.insertPlaylist(playlist.toEntity())
+		writePlaylistSongs(playlist)
+	}
+
+	private suspend fun writePlaylistSongs(playlist: ApiPlaylist): Set<String> {
+		val playlistId = playlist.id
 		val songEntities = playlist.songs.map { it.toEntity() }
 		val songIds = songEntities.map { it.songId }.toSet()
 
@@ -325,7 +342,7 @@ class DbRepository(
 
 		reapplyPendingActions()
 		Logger.i("DbRepository", "- Playlist [$playlistId] synced: ${songEntities.size} songs")
-		songIds
+		return songIds
 	}
 
 	/**

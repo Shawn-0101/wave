@@ -76,4 +76,39 @@ interface PlaylistDao {
 			}
 		}
 	}
+
+	/** The cross-ref shown at [index] in the playlist screen (same join and order as the paged list). */
+	@Query("""
+		SELECT ps.* FROM PlaylistSongCrossRef ps
+		INNER JOIN SongEntity s ON s.songId = ps.songId
+		WHERE ps.playlistId = :playlistId
+		ORDER BY ps.position ASC
+		LIMIT 1 OFFSET :index
+	""")
+	suspend fun getVisibleCrossRefAt(playlistId: String, index: Int): PlaylistSongCrossRef?
+
+	@Query("SELECT position FROM PlaylistSongCrossRef WHERE playlistId = :playlistId AND songId = :songId ORDER BY position ASC")
+	suspend fun getSongPositions(playlistId: String, songId: String): List<Int>
+
+	@Query("DELETE FROM PlaylistSongCrossRef WHERE playlistId = :playlistId AND position = :position")
+	suspend fun deleteCrossRefAt(playlistId: String, position: Int)
+
+	// two steps through negative values so duplicate songs never collide on the (playlist, song, position) key
+	@Query("UPDATE PlaylistSongCrossRef SET position = -position - 1 WHERE playlistId = :playlistId AND position > :position")
+	suspend fun flipPositionsAfter(playlistId: String, position: Int)
+
+	@Query("UPDATE PlaylistSongCrossRef SET position = -position - 2 WHERE playlistId = :playlistId AND position < 0")
+	suspend fun unflipPositions(playlistId: String)
+
+	@Query("UPDATE PlaylistEntity SET songCount = MAX(songCount - 1, 0) WHERE playlistId = :playlistId")
+	suspend fun decrementSongCount(playlistId: String)
+
+	/** Mirrors the server's removal by index: drop [position] and shift later songs up by one. */
+	@Transaction
+	suspend fun removeSongAt(playlistId: String, position: Int) {
+		deleteCrossRefAt(playlistId, position)
+		flipPositionsAfter(playlistId, position)
+		unflipPositions(playlistId)
+		decrementSongCount(playlistId)
+	}
 }

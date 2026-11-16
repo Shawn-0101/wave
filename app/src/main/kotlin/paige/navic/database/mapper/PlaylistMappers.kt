@@ -27,6 +27,23 @@ fun ApiPlaylist.toEntity() = PlaylistEntity(
     validUntil = validUntil
 )
 
+fun ApiPlaylist.toDomainModel() = DomainPlaylist(
+	id = id,
+	name = name,
+	owner = owner,
+	comment = comment,
+	coverArtId = coverArtId,
+	songCount = songCount,
+	duration = duration,
+	createdAt = createdAt,
+	modifiedAt = modifiedAt,
+	public = public,
+	readOnly = readOnly,
+	allowedUsers = allowedUsers,
+	validUntil = validUntil,
+	songs = songs.map { it.toEntity().toDomainModel() }
+)
+
 fun PlaylistWithSongs.toDomainModel() = DomainPlaylist(
 	id = playlist.playlistId,
 	name = playlist.name,

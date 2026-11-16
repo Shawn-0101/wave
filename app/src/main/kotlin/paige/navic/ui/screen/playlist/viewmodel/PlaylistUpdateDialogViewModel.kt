@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import paige.navic.R
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.ui.SnackBarManager
+import paige.navic.domain.repository.DbRepository
 import paige.navic.ui.core.UiState
 import paige.navic.ui.viewmodel.AsyncViewModel
 import dev.zt64.subsonic.api.model.Playlist as ApiPlaylist
@@ -24,7 +25,8 @@ class PlaylistUpdateDialogViewModel(
 	private val songIds: List<String>,
 	private val playlistToExclude: String?,
 	private val sessionManager: SessionManager,
-	private val snackBarManager: SnackBarManager
+	private val snackBarManager: SnackBarManager,
+	private val dbRepository: DbRepository
 ) : AsyncViewModel<PlaylistUpdateViewState>(UiState.Loading(PlaylistUpdateViewState())) {
 	private val _events = Channel<Event>()
 	val events = _events.receiveAsFlow()
@@ -37,6 +39,8 @@ class PlaylistUpdateDialogViewModel(
 		PlaylistUpdateViewState(
 			playlists = sessionManager.api.getPlaylists()
 				.filter { it.id != playlistToExclude }
+				// only playlists the user may change; others' public ones would just fail
+				.filter { it.readOnly != true && (it.owner == null || it.owner == sessionManager.username) }
 		)
 	}
 
@@ -54,12 +58,19 @@ class PlaylistUpdateDialogViewModel(
 	fun confirm() {
 		val data = uiState.value.data ?: return
 		val selected = data.selectedPlaylists
-		execute {
+		launch {
+			setLoading()
 			selected.forEach { playlist ->
 				sessionManager.api.updatePlaylist(
 					playlist.id,
 					songIdsToAdd = songIds
 				)
+				// untick it so a retry after a later failure can't add the songs twice
+				updateState { state ->
+					UiState.Loading(state.data?.let { it.copy(selectedPlaylists = it.selectedPlaylists - playlist) })
+				}
+				// show the new songs and count straight away; the server already has them
+				dbRepository.syncPlaylist(playlist.id)
 			}
 			if (selected.size == 1) {
 				snackBarManager.notify(
@@ -69,8 +80,8 @@ class PlaylistUpdateDialogViewModel(
 			} else if (selected.size > 1) {
 				snackBarManager.notify(R.string.notice_added_to_multiple_playlists)
 			}
+			setSuccess(data.copy(selectedPlaylists = emptySet()))
 			_events.send(Event.Dismiss)
-			data
 		}
 	}
 

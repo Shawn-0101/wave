@@ -95,7 +95,8 @@ val viewModelModule = module {
 			songIds = songIds,
 			playlistToExclude = playlistToExclude,
 			sessionManager = get(),
-			snackBarManager = get()
+			snackBarManager = get(),
+			dbRepository = get()
 		)
 	}
 
@@ -146,7 +147,7 @@ val viewModelModule = module {
 	viewModel { (songIds: List<String>) ->
 		PlaylistCreateDialogViewModel(
 			songIds = songIds,
-			playlistDao = get(),
+			dbRepository = get(),
 			sessionManager = get(),
 			snackBarManager = get()
 		)

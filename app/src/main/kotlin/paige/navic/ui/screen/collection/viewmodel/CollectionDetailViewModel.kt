@@ -120,10 +120,11 @@ class CollectionDetailViewModel(
 
 	fun removeFromPlaylist() {
 		val index = uiState.value.data?.selectedIndex ?: return
+		val song = uiState.value.data?.selectedSong ?: return
 		launch {
-			repository.removeSongFromPlaylist(collectionId, index)
+			repository.removeSongFromPlaylist(collectionId, index, song.id)
 			snackBarManager.notify(R.string.notice_removed_from_playlist)
-			refreshCollection(true)
+			refreshCollection(false)
 		}
 		clearSelection()
 	}

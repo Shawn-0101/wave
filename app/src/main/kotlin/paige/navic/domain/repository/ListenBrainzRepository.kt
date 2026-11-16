@@ -24,6 +24,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -137,6 +138,21 @@ internal fun <T> interleave(lists: List<List<T>>): List<T> {
 	return result
 }
 
+/** Like runCatching, but lets coroutine cancellation through. */
+internal suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+	Result.success(block())
+} catch (e: CancellationException) {
+	throw e
+} catch (e: Exception) {
+	Result.failure(e)
+}
+
+/** The successful results, or the first error if every one failed (so auth or rate limits surface). */
+internal fun <T> successesOrThrow(results: List<Result<T>>): List<T> {
+	if (results.isNotEmpty() && results.all { it.isFailure }) throw results.first().exceptionOrNull()!!
+	return results.mapNotNull { it.getOrNull() }
+}
+
 private fun normalized(text: String): String =
 	Normalizer.normalize(text.lowercase().replace(TITLE_NOISE_REGEX, " "), Normalizer.Form.NFD)
 		.filter { it.isLetterOrDigit() }
@@ -216,8 +232,10 @@ class ListenBrainzRepository(
 	suspend fun recommendations(): Recommendations {
 		val account = user.encodeURLPathPart()
 		val playlists = listenBrainzGet("$API_URL/user/$account/playlists/createdfor?count=25")
-		val personal = parseRecommendationPlaylistIds(playlists)
-			.flatMap { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
+		// A deleted or slow playlist is skipped; only all of them failing is an error.
+		val personal = successesOrThrow(parseRecommendationPlaylistIds(playlists).map {
+			attempt { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
+		}).flatten()
 		val fromRadio = personal.isEmpty()
 		val tracks = (if (fromRadio) radioTracks() else personal)
 			.distinctBy { normalized(it.title) + normalized(it.artist) }

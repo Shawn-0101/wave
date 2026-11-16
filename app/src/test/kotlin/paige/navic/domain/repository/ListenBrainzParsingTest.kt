@@ -2,6 +2,7 @@ package paige.navic.domain.repository
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -81,5 +82,21 @@ class ListenBrainzParsingTest {
 		assertFalse(isSameTrack("Aruarian Dance", "Nujabes", track))
 		assertFalse(isSameTrack("Battlecry", "Someone Else", track))
 		assertFalse(isSameTrack("Battlecry", null, track))
+	}
+
+	@Test
+	fun oneFailedSourceKeepsTheRest() {
+		val ok = Result.success(listOf(1))
+		val bad = Result.failure<List<Int>>(ListenBrainzException(404))
+		assertEquals(listOf(listOf(1)), successesOrThrow(listOf(bad, ok)))
+		assertEquals(emptyList(), successesOrThrow(emptyList<Result<Int>>()))
+	}
+
+	@Test
+	fun allSourcesFailingReportsTheFirstError() {
+		val error = assertFailsWith<ListenBrainzException> {
+			successesOrThrow(listOf(Result.failure<Int>(ListenBrainzException(401)), Result.failure(ListenBrainzException(429))))
+		}
+		assertEquals(401, error.status)
 	}
 }

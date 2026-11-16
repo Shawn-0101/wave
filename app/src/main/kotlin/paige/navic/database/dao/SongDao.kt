@@ -130,4 +130,12 @@ interface SongDao {
 			}
 		}
 	}
+
+	/** Offline search on "title artist" (also matches title-only queries); % and _ are literal. */
+	@Query("""
+		SELECT * FROM SongEntity
+		WHERE (title || ' ' || COALESCE(artistName, '')) LIKE
+			'%' || replace(replace(replace(:query, '!', '!!'), '%', '!%'), '_', '!_') || '%' ESCAPE '!'
+	""")
+	suspend fun searchSongsByTitleOrArtist(query: String): List<SongEntity>
 }

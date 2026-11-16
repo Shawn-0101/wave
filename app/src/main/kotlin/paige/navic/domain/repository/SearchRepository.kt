@@ -74,7 +74,8 @@ class SearchRepository(
 	private suspend fun performLocalSearch(query: String): List<Any> {
 		val localAlbums = albumDao.searchAlbumsList(query).map { it.toDomainModel() }
 		val localArtists = artistDao.searchArtistsList(query).map { it.toDomainModel() }
-		val localSongs = songDao.searchSongsList(query).map { it.toDomainModel() }
+		// matches "title artist" too, so For You can still map recommendations offline
+		val localSongs = songDao.searchSongsByTitleOrArtist(query).map { it.toDomainModel() }
 		val localPlaylists = playlistDao.searchPlaylistsList(query).map { it.toDomainModel() }
 
 		return listOf(localAlbums, localArtists, localSongs, localPlaylists).flatten()

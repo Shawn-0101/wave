@@ -24,10 +24,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.manager.session.connectivity.ConnectivityManager
+import paige.navic.domain.manager.session.connectivity.NetworkStatus
 import paige.navic.ui.util.AddressUtil
 import paige.navic.util.Logger
 import paige.navic.util.TTLLruCache
@@ -53,7 +56,8 @@ sealed interface SessionState {
 class SessionManager(
 	private val settings: Settings,
 	private val preferenceManager: PreferenceManager,
-	private val dnsResolver: NavicDnsResolver
+	private val dnsResolver: NavicDnsResolver,
+	private val connectivityManager: ConnectivityManager
 ) {
 	val ttlLruCache = TTLLruCache<String, String>(
 		maxSize = 500,
@@ -127,6 +131,27 @@ class SessionManager(
 					)
 				}
 			}
+		}
+	}
+
+	init {
+		// an offline start leaves currentUser null (no sharing, no server info) until we sign in again
+		scope.launch {
+			connectivityManager.status
+				.filter { it is NetworkStatus.NetworkAvailable }
+				.collect {
+					val state = _state.value
+					if (state !is SessionState.Authenticated || state.currentUser != null || !hasStoredCredentials) {
+						return@collect
+					}
+					try {
+						login(instanceUrl, username, password)
+					} catch (e: CancellationException) {
+						throw e
+					} catch (e: Exception) {
+						Logger.w(TAG, "Re-authentication after reconnect failed", e)
+					}
+				}
 		}
 	}
 

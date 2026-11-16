@@ -257,7 +257,10 @@ class ListenBrainzRepository(
 	private suspend fun radioTracks(): List<RecommendedTrack> {
 		val albums = sessionManager.api.getAlbumsID3(ApiAlbumListType.Frequent, 30)
 			.ifEmpty { sessionManager.api.getAlbumsID3(ApiAlbumListType.Random, 30) }
-		val seeds = albums.mapNotNull { it.artistName?.takeIf(String::isNotBlank) }
+		// Compilations credit "Various Artists", which wastes a seed.
+		val seeds = albums.mapNotNull { album ->
+			album.artistName?.takeIf { it.isNotBlank() && !it.trim().equals("Various Artists", ignoreCase = true) }
+		}
 			.distinct()
 			.take(RADIO_SEED_ARTISTS)
 		return interleave(successesOrThrow(seeds.map { artist ->

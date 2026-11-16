@@ -34,8 +34,11 @@ class ScrobbleExoListener(
 		player.addListener(this)
 	}
 
+	/** Internet radio has a made-up id the server doesn't know; never scrobble it. */
+	private fun isRadio(songId: String) = songId.startsWith("radio_")
+
 	private fun scrobbleNowPlaying(songId: String?) {
-		if (!preferenceManager.enableScrobbling || songId == null) return
+		if (!preferenceManager.enableScrobbling || songId == null || isRadio(songId)) return
 
 		if (!reachability.isReachable.value) return
 
@@ -48,7 +51,7 @@ class ScrobbleExoListener(
 	}
 
 	private fun scrobbleSubmission(songId: String?) {
-		if (!preferenceManager.enableScrobbling || songId == null) return
+		if (!preferenceManager.enableScrobbling || songId == null || isRadio(songId)) return
 
 		scope.launch(Dispatchers.IO) {
 			val currentTime = Clock.System.now()
@@ -120,8 +123,8 @@ class ScrobbleExoListener(
         newPosition: Player.PositionInfo,
         reason: Int
 	) {
-		val isSeekOrRepeat = reason == Player.DISCONTINUITY_REASON_SEEK ||
-			reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+		// Only a repeat-one restart is a new listen; dragging or scratching back to the start is not.
+		val isSeekOrRepeat = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
 
 		val jumpedToStart = newPosition.positionMs < 5000L
 		val wasFurtherAlong = oldPosition.positionMs > 10000L
@@ -145,5 +148,7 @@ class ScrobbleExoListener(
 
 	fun release() {
 		player.removeListener(this)
+		// Only the ticking loop; scrobbles already in flight still finish (or get queued offline).
+		progressJob?.cancel()
 	}
 }

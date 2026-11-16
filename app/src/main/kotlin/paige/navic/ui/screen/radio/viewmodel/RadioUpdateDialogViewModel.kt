@@ -30,9 +30,9 @@ class RadioUpdateDialogViewModel(
 			setLoading()
 			sessionManager.api.updateInternetRadioStation(
 				id = initialRadio.id,
-				streamUrl = streamUrl.text.toString(),
-				name = name.text.toString(),
-				homepageUrl = homepageUrl.text.toString().takeIf { it.isNotBlank() }
+				streamUrl = streamUrl.text.toString().trim(),
+				name = name.text.toString().trim(),
+				homepageUrl = homepageUrl.text.toString().trim().takeIf { it.isNotBlank() }
 			)
 			setSuccess(null)
 			_events.send(Event.Dismiss)

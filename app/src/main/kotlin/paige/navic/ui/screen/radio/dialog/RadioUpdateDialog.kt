@@ -34,6 +34,7 @@ import paige.navic.ui.component.dialog.FormDialog
 import paige.navic.ui.core.UiState
 import paige.navic.ui.icons.Icons
 import paige.navic.ui.icons.outlined.Radio
+import paige.navic.ui.screen.radio.viewmodel.isValidStreamUrl
 import paige.navic.ui.screen.radio.viewmodel.RadioUpdateDialogViewModel
 
 @Composable
@@ -42,7 +43,9 @@ fun RadioUpdateDialog(
 	radio: DomainRadio,
 	onRefresh: () -> Unit
 ) {
+	// Keyed per station, or the cached form of the first station edited is reused (and saved over it).
 	val viewModel = koinViewModel<RadioUpdateDialogViewModel>(
+		key = "radio-update-${radio.id}-${radio.hashCode()}",
 		parameters = { parametersOf(radio) }
 	)
 	val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,7 +71,7 @@ fun RadioUpdateDialog(
 				onClick = viewModel::update,
 				enabled = state !is UiState.Loading
 					&& viewModel.name.text.isNotBlank()
-					&& viewModel.streamUrl.text.isNotBlank(),
+					&& isValidStreamUrl(viewModel.streamUrl.text),
 				shapes = SegmentedListButtonDefaults.shapes(index = 0, count = 2),
 				colors = SegmentedListButtonDefaults.primaryColors()
 			) {

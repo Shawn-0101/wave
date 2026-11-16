@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.radio.viewmodel
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import paige.navic.R
@@ -30,14 +31,22 @@ class RadioCreateDialogViewModel(
 		launch {
 			setLoading()
 			sessionManager.api.createInternetRadioStation(
-				name = name.text.toString(),
-				streamUrl = streamUrl.text.toString(),
+				name = name.text.toString().trim(),
+				streamUrl = streamUrl.text.toString().trim(),
 				homepageUrl = homepageUrl.text.toString().trim().takeIf { it.isNotBlank() }
 			)
 			snackBarManager.notify(R.string.notice_created_radio, name.text.toString())
+			// The next + starts from an empty form instead of creating a duplicate.
+			name.clearText()
+			streamUrl.clearText()
+			homepageUrl.clearText()
 			setSuccess(null)
 			_events.send(Event.Dismiss)
 		}
+	}
+
+	fun resetError() {
+		if (uiState.value is UiState.Error) setSuccess(null)
 	}
 
 	sealed class Event {

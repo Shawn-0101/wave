@@ -31,6 +31,9 @@ import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.component.sheet.CollectionSheet
 import paige.navic.domain.model.DomainPlaylist
+import paige.navic.domain.manager.session.SessionManager
+import paige.navic.ui.screen.playlist.component.isEditableBy
+import org.koin.compose.koinInject
 import paige.navic.ui.component.dialog.DeletionDialog
 import paige.navic.ui.component.dialog.DeletionTarget
 import paige.navic.ui.navigation.Screen
@@ -66,6 +69,7 @@ fun CollectionDetailScreenTopBar(
 		actions = {
 			Box {
 				var expanded by rememberSaveable { mutableStateOf(false) }
+				val username = koinInject<SessionManager>().username
 				TopBarButton(onClick = {
 					expanded = true
 					refreshCollection()
@@ -84,7 +88,7 @@ fun CollectionDetailScreenTopBar(
 						onPlayNext = onPlayNext,
 						onAddToQueue = onAddToQueue,
 						onAddAllToPlaylist = { playlistDialogShown = true },
-						onDelete = if (collection is DomainPlaylist) {
+						onDelete = if (collection is DomainPlaylist && collection.isEditableBy(username)) {
 							{ deletionShown = true }
 						} else null,
 						onViewArtist =

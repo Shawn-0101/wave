@@ -18,13 +18,19 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.ui.component.layout.ArtGridItem
 import paige.navic.ui.component.sheet.CollectionSheet
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
+
+/** Only the owner may rename or delete; Navidrome also lists other users' public playlists. */
+fun DomainPlaylist.isEditableBy(username: String) =
+	readOnly != true && (owner == null || owner == username)
 
 @Composable
 fun PlaylistListScreenGridItem(
@@ -42,6 +48,7 @@ fun PlaylistListScreenGridItem(
 ) {
 	val backStack = LocalNavStack.current
 	val scope = rememberCoroutineScope()
+	val editable = playlist.isEditableBy(koinInject<SessionManager>().username)
 
 	var playlistDialogShown by rememberSaveable { mutableStateOf(false) }
 
@@ -75,8 +82,10 @@ fun PlaylistListScreenGridItem(
 				onDismissRequest = onDeselect,
 				collection = playlist,
 				onShare = { onSetShareId(playlist.id) },
-				onDelete = { onSetDeletionId(playlist.id) },
-				onEdit = onEdit,
+				onDelete = if (editable) {
+					{ onSetDeletionId(playlist.id) }
+				} else null,
+				onEdit = onEdit.takeIf { editable },
 				onPlayNext = onPlayNext,
 				onAddToQueue = onAddToQueue,
 				onAddAllToPlaylist = { playlistDialogShown = true }

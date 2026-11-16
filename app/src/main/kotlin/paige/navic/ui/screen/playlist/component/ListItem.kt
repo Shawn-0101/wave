@@ -26,6 +26,7 @@ import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.common.MarqueeText
@@ -49,6 +50,7 @@ fun PlaylistListScreenListItem(
 ) {
 	val backStack = LocalNavStack.current
 	val preferenceManager = koinInject<PreferenceManager>()
+	val editable = playlist.isEditableBy(koinInject<SessionManager>().username)
 	val scope = rememberCoroutineScope()
 
 	var playlistDialogShown by rememberSaveable { mutableStateOf(false) }
@@ -92,8 +94,10 @@ fun PlaylistListScreenListItem(
 				onDismissRequest = onDeselect,
 				collection = playlist,
 				onShare = { onSetShareId(playlist.id) },
-				onDelete = { onSetDeletionId(playlist.id) },
-				onEdit = onEdit,
+				onDelete = if (editable) {
+					{ onSetDeletionId(playlist.id) }
+				} else null,
+				onEdit = onEdit.takeIf { editable },
 				onPlayNext = onPlayNext,
 				onAddToQueue = onAddToQueue,
 				onAddAllToPlaylist = { playlistDialogShown = true }

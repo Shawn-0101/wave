@@ -15,7 +15,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -112,7 +111,8 @@ fun PlaylistListScreen(
 
 	var createDialogShown by rememberSaveable { mutableStateOf(false) }
 
-	val gridState = rememberLazyGridState()
+	// the view model's state, so re-tapping the tab (ScrollToTop) scrolls this grid
+	val gridState = viewModel.gridState
 
 	val actions: @Composable RowScope.() -> Unit = {
 		PlaylistListScreenSortButton(
@@ -301,7 +301,8 @@ fun PlaylistListScreen(
 	DeletionDialog(
 		target = deletionId?.let { DeletionTarget.Playlist(it) },
 		onDismissRequest = { deletionId = null },
-		onRefresh = { viewModel.refreshPlaylists(true) }
+		// local paging already dropped it; a server refresh would race the queued delete
+		onRefresh = { viewModel.refreshPlaylists(false) }
 	)
 
 	playlistToEdit?.let { playlist ->

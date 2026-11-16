@@ -33,9 +33,22 @@ class LibrarySyncWorker(
 		val isPeriodic = inputData.getBoolean(WorkKeys.PERIODIC, false)
 		val showForeground = syncCoordinator.isFullSyncDue(force)
 
-		if (showForeground) {
-			setForeground(createForegroundInfo(0f, R.string.info_syncing))
+		// Android 12+ refuses foreground starts from the background (periodic runs);
+		// then sync without the notification instead of failing the whole run
+		var canShowForeground = showForeground
+		suspend fun showProgress(progress: Float, message: Int) {
+			if (!canShowForeground) return
+			try {
+				showProgress(progress, message)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Logger.w("LibrarySyncWorker", "can't run in the foreground, syncing in the background", e)
+				canShowForeground = false
+			}
 		}
+
+		showProgress(0f, R.string.info_syncing)
 
 		return try {
 			val result = syncCoordinator.run(force) { progress, message ->
@@ -46,7 +59,7 @@ class LibrarySyncWorker(
 					)
 				)
 
-				setForeground(createForegroundInfo(progress, message))
+				showProgress(progress, message)
 			}
 
 			if (result.isSuccess) {

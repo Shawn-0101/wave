@@ -35,6 +35,7 @@ import paige.navic.ui.component.toolbar.SheetToolbar
 fun LyricsScreenToolbar(
 	onDismissRequest: () -> Unit,
 	onShare: () -> Unit,
+	canShare: Boolean,
 	isSelecting: Boolean,
 	toggleIsSelecting: () -> Unit,
 	windowInsets: WindowInsets,
@@ -67,7 +68,8 @@ fun LyricsScreenToolbar(
 			)
 		},
 		actions = {
-			TopBarButton(
+			// nothing to share on the "No lyrics" screen
+			if (canShare || isSelecting) TopBarButton(
 				enabled = !isSelecting || selectedIndices.isNotEmpty(),
 				onClick = {
 					if (isSelecting) {

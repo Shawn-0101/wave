@@ -130,6 +130,7 @@ fun LyricsScreen(
 			LyricsScreenToolbar(
 				onDismissRequest = { animateToDismiss() },
 				onShare = { shareSheetOpen = true },
+				canShare = !(lyricsState as? UiState.Success)?.data?.lines.isNullOrEmpty(),
 				isSelecting = isSelecting,
 				toggleIsSelecting = toggleIsSelecting,
 				windowInsets = windowInsets,

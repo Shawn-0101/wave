@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -109,25 +110,24 @@ fun SongListScreen(
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-	var checkedSongs by remember { mutableStateOf(emptyMap<String, DomainSong>()) }
-	var addToPlaylistShown by remember { mutableStateOf(false) }
-	val selecting = checkedSongs.isNotEmpty()
+	// ids are saveable, so the selection and an open dialog survive rotation
+	var checkedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+	val songCache = remember { mutableMapOf<String, DomainSong>() }
+	var addToPlaylistShown by rememberSaveable { mutableStateOf(false) }
+	val selecting = checkedIds.isNotEmpty()
 	val toggleChecked: (DomainSong) -> Unit = { song ->
-		checkedSongs = if (song.id in checkedSongs) {
-			checkedSongs - song.id
-		} else {
-			checkedSongs + (song.id to song)
-		}
+		songCache[song.id] = song
+		checkedIds = if (song.id in checkedIds) checkedIds - song.id else checkedIds + song.id
 	}
 	val checkedTint = MaterialTheme.colorScheme.primary.copy(alpha = .25f)
 
-	BackHandler(enabled = selecting) { checkedSongs = emptyMap() }
+	BackHandler(enabled = selecting) { checkedIds = emptyList() }
 
 	val selectionActions: @Composable RowScope.() -> Unit = {
 		IconButton(
 			onClick = {
-				viewModel.starSongs(checkedSongs.keys.toList())
-				checkedSongs = emptyMap()
+				viewModel.starSongs(checkedIds)
+				checkedIds = emptyList()
 			}
 		) {
 			Icon(Icons.Outlined.Star, stringResource(R.string.action_star_selected))
@@ -135,17 +135,19 @@ fun SongListScreen(
 		IconButton(onClick = { addToPlaylistShown = true }) {
 			Icon(Icons.Outlined.PlaylistAdd, stringResource(R.string.action_add_to_playlist))
 		}
-		checkedSongs.values.singleOrNull()?.let { song ->
+		checkedIds.singleOrNull()?.let { id ->
+			songCache[id] ?: lazyPagingItems?.itemSnapshotList?.items?.find { it.id == id }
+		}?.let { song ->
 			IconButton(
 				onClick = {
 					viewModel.selected = song
-					checkedSongs = emptyMap()
+					checkedIds = emptyList()
 				}
 			) {
 				Icon(Icons.Outlined.MoreVert, stringResource(R.string.action_more_options))
 			}
 		}
-		IconButton(onClick = { checkedSongs = emptyMap() }) {
+		IconButton(onClick = { checkedIds = emptyList() }) {
 			Icon(Icons.Outlined.Close, stringResource(R.string.action_clear_selection))
 		}
 	}
@@ -164,7 +166,7 @@ fun SongListScreen(
 
 	val actions = if (selecting) selectionActions else sortActions
 	val titleText = if (selecting) {
-		stringResource(R.string.info_selected_count, checkedSongs.size)
+		stringResource(R.string.info_selected_count, checkedIds.size)
 	} else {
 		stringResource(R.string.title_songs)
 	}
@@ -236,7 +238,7 @@ fun SongListScreen(
 						val song = lazyPagingItems[index] ?: return@items
 
 						val download = downloadsMap[song.id]
-						val checked = song.id in checkedSongs
+						val checked = song.id in checkedIds
 						SongListScreenItem(
 							modifier = Modifier
 								.animateItem()
@@ -306,8 +308,8 @@ fun SongListScreen(
 
 	if (addToPlaylistShown) {
 		PlaylistUpdateDialog(
-			songIds = checkedSongs.keys.toPersistentList(),
-			onConfirmed = { checkedSongs = emptyMap() },
+			songIds = checkedIds.toPersistentList(),
+			onConfirmed = { checkedIds = emptyList() },
 			onDismissRequest = { addToPlaylistShown = false }
 		)
 	}

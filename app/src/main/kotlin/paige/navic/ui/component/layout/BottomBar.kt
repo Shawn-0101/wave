@@ -59,6 +59,8 @@ fun BottomBar(
 		} else {
 			backStack.apply {
 				clear()
+				// keep the first tab underneath so Back returns to it instead of leaving the app
+				tabs.firstOrNull()?.destination?.takeIf { it != destination }?.let(::add)
 				add(destination)
 			}
 		}

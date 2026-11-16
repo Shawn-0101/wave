@@ -20,12 +20,15 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -36,6 +39,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import paige.navic.database.dao.SongDao
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.NavidromeSession
 import paige.navic.domain.model.DomainSong
@@ -43,7 +47,9 @@ import paige.navic.util.getEncryptedString
 import paige.navic.util.insertEncryptedString
 import paige.navic.util.network.NavicDnsResolver
 import paige.navic.util.network.createHttpClient
+import paige.navic.util.network.getProxyUrlOrNull
 import java.text.Normalizer
+import kotlin.time.Duration.Companion.seconds
 
 data class RecommendedTrack(
 	val title: String,
@@ -62,16 +68,28 @@ data class Recommendations(
 	val fromRadio: Boolean = false
 )
 
+/** ListenBrainz answered with a non-success HTTP [status]. */
+class ListenBrainzException(val status: Int) : Exception("ListenBrainz returned $status")
+
 /** [scrobbling] is false when the music server could not be linked for this account. */
 data class ListenBrainzLink(val user: String, val scrobbling: Boolean)
 
 private const val API_URL = "https://api.listenbrainz.org/1"
 private const val MAX_TRACKS = 60
 private const val SEARCH_BATCH_SIZE = 6
+private const val CACHE_MILLIS = 3 * 60 * 60 * 1000L
 private val RECOMMENDATION_SOURCES = listOf("weekly-exploration", "daily-jams", "weekly-jams")
 private const val RADIO_SEED_ARTISTS = 3
 private val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
-private val TITLE_NOISE_REGEX = Regex("""[(\[].*?[)\]]|\b(feat|ft)\b\.?.*$""")
+private val BRACKET_REGEX = Regex("""[(\[][^)\]]*[)\]]""")
+private val FEAT_REGEX = Regex("""\s(feat|ft|featuring)\b\.?.*$""", RegexOption.IGNORE_CASE)
+private val DASH_SUFFIX_REGEX = Regex(
+	"""\s+[-–]\s+[^-–]*\b(remaster\w*|version|edit|mix|live|mono|stereo|acoustic|demo|instrumental|single)\b.*$""",
+	RegexOption.IGNORE_CASE
+)
+private val VERSION_WORD_REGEX = Regex("""\b(live|remix|acoustic|instrumental|demo|karaoke|unplugged)\b""", RegexOption.IGNORE_CASE)
+private val ARTIST_SPLIT_REGEX = Regex("""\s*(,|&|/|;|\+|\s(with|x|and|vs\.?)\s)\s*""", RegexOption.IGNORE_CASE)
+private val WHITESPACE_REGEX = Regex("""\s+""")
 
 private fun JsonElement?.string(key: String): String? =
 	(this as? JsonObject)?.get(key)?.jsonPrimitive?.contentOrNull
@@ -131,9 +149,41 @@ internal fun <T> interleave(lists: List<List<T>>): List<T> {
 	return result
 }
 
+/** Like runCatching, but lets coroutine cancellation through. */
+internal suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+	Result.success(block())
+} catch (e: CancellationException) {
+	throw e
+} catch (e: Exception) {
+	Result.failure(e)
+}
+
+/** The successful results, or the first error if every one failed (so auth or rate limits surface). */
+internal fun <T> successesOrThrow(results: List<Result<T>>): List<T> {
+	if (results.isNotEmpty() && results.all { it.isFailure }) throw results.first().exceptionOrNull()!!
+	return results.mapNotNull { it.getOrNull() }
+}
+
+/** [title] without brackets, featured artists or " - Remastered" style suffixes. */
+internal fun cleanTitle(title: String): String =
+	title.replace(BRACKET_REGEX, " ").replace(DASH_SUFFIX_REGEX, "").replace(FEAT_REGEX, "")
+		.replace(WHITESPACE_REGEX, " ").trim()
+
+/** The first credited artist of "A feat. B", "A & B", "A, B" and similar credits. */
+internal fun primaryArtist(artist: String): String =
+	cleanTitle(artist).split(ARTIST_SPLIT_REGEX).first().trim()
+
 private fun normalized(text: String): String =
-	Normalizer.normalize(text.lowercase().replace(TITLE_NOISE_REGEX, " "), Normalizer.Form.NFD)
-		.filter { it.isLetterOrDigit() }
+	Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter { it.isLetterOrDigit() }
+
+/** Clean title plus the version words cleaning dropped, so "Song (Live)" differs from "Song". */
+private fun titleKey(title: String): String {
+	val clean = cleanTitle(title)
+	val words = { text: String -> VERSION_WORD_REGEX.findAll(text).map { it.value.lowercase() }.toSet() }
+	return normalized(clean) + (words(title) - words(clean)).sorted().joinToString("")
+}
+
+private fun artistKey(artist: String): String = normalized(cleanTitle(artist))
 
 /** Tags differ between sources, so titles must match and one artist must contain the other. */
 internal fun isSameTrack(
@@ -141,9 +191,10 @@ internal fun isSameTrack(
 	songArtist: String?,
 	track: RecommendedTrack
 ): Boolean {
-	val artist = normalized(songArtist.orEmpty())
-	val recommendedArtist = normalized(track.artist)
-	return normalized(songTitle) == normalized(track.title) &&
+	val artist = artistKey(songArtist.orEmpty())
+	val recommendedArtist = artistKey(track.artist)
+	val title = titleKey(songTitle)
+	return title.isNotEmpty() && title == titleKey(track.title) &&
 		artist.isNotEmpty() && recommendedArtist.isNotEmpty() &&
 		(artist in recommendedArtist || recommendedArtist in artist)
 }
@@ -154,12 +205,19 @@ class ListenBrainzRepository(
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
 	private val dnsResolver: NavicDnsResolver,
-	private val searchRepository: SearchRepository
+	private val searchRepository: SearchRepository,
+	private val songDao: SongDao
 ) {
 	// No custom headers here: those are meant for the music server, not a third party.
-	private val listenBrainz: HttpClient by lazy {
-		createHttpClient(proxyUrl = preferenceManager.proxyUrl, dnsResolver = dnsResolver)
-	}
+	// Rebuilt when the proxy setting changes. The old client is left open: a request may still use it.
+	private var client: Pair<String, HttpClient>? = null
+	private val listenBrainz: HttpClient
+		@Synchronized get() {
+			val proxy = preferenceManager.proxyUrl
+			client?.let { (clientProxy, existing) -> if (clientProxy == proxy) return existing }
+			return createHttpClient(proxyUrl = proxy.getProxyUrlOrNull(), dnsResolver = dnsResolver)
+				.also { client = proxy to it }
+		}
 
 	var user: String
 		get() = settings.getString("listenBrainzUser", "")
@@ -188,12 +246,27 @@ class ListenBrainzRepository(
 		return ListenBrainzLink(validUser, linkServer(newToken))
 	}
 
-	suspend fun unlink() {
-		runCatching { navidrome.use { client, base, auth ->
-			client.delete("$base/api/listenbrainz/link") { header(NavidromeSession.AUTH_HEADER, auth) }
-		} }
+	/**
+	 * Returns false, keeping the link, if the server could not be told to stop forwarding
+	 * scrobbles. [serverToo] false only forgets the account in the app.
+	 */
+	suspend fun unlink(serverToo: Boolean = true): Boolean {
+		if (serverToo) {
+			val unlinked = attempt {
+				navidrome.use { client, base, auth ->
+					val status = client.delete("$base/api/listenbrainz/link") {
+						header(NavidromeSession.AUTH_HEADER, auth)
+					}.status
+					// 404: the server has no ListenBrainz support, so there is nothing to stop.
+					status.isSuccess() || status == HttpStatusCode.NotFound
+				}
+			}.getOrDefault(false)
+			if (!unlinked) return false
+		}
 		token = ""
 		user = ""
+		cached = null
+		return true
 	}
 
 	/** Whether the music server is forwarding scrobbles, or null if it could not be asked. */
@@ -207,58 +280,110 @@ class ListenBrainzRepository(
 		}
 	}.getOrNull()
 
-	suspend fun recommendations(): Recommendations {
-		val account = user.encodeURLPathPart()
-		val playlists = listenBrainzGet("$API_URL/user/$account/playlists/createdfor?count=25")
-		val personal = parseRecommendationPlaylistIds(playlists)
-			.flatMap { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
+	/** Last result per account; recommendations change daily at most. */
+	private var cached: Pair<Long, Recommendations>? = null
+	private var cachedUser = ""
+
+	/**
+	 * Serves a result younger than [CACHE_MILLIS] unless [refresh]; [onProgress] receives the
+	 * tracks matched so far while the library is searched.
+	 */
+	suspend fun recommendations(
+		refresh: Boolean = false,
+		onProgress: (Recommendations) -> Unit = {}
+	): Recommendations {
+		val account = user
+		cached?.let { (time, result) ->
+			if (!refresh && cachedUser == account && System.currentTimeMillis() - time < CACHE_MILLIS) return result
+		}
+		val playlists = listenBrainzGet("$API_URL/user/${account.encodeURLPathPart()}/playlists/createdfor?count=25")
+		// A deleted or slow playlist is skipped; only all of them failing is an error.
+		val personal = successesOrThrow(parseRecommendationPlaylistIds(playlists).map {
+			attempt { parsePlaylistTracks(listenBrainzGet("$API_URL/playlist/$it")) }
+		}).flatten()
 		val fromRadio = personal.isEmpty()
 		val tracks = (if (fromRadio) radioTracks() else personal)
-			.distinctBy { normalized(it.title) + normalized(it.artist) }
+			.distinctBy { titleKey(it.title) + artistKey(it.artist) }
 			.take(MAX_TRACKS)
 
-		val matches = tracks.chunked(SEARCH_BATCH_SIZE).flatMap { batch ->
-			coroutineScope {
-				batch.map { track -> async { track to findInLibrary(track) } }.awaitAll()
-			}
-		}
-		return Recommendations(
+		val matches = mutableListOf<Pair<RecommendedTrack, DomainSong?>>()
+		fun result() = Recommendations(
 			library = matches.mapNotNull { it.second }.distinctBy { it.id },
 			discover = matches.filter { it.second == null }.map { it.first },
 			fromRadio = fromRadio
 		)
+		tracks.chunked(SEARCH_BATCH_SIZE).forEach { batch ->
+			matches += coroutineScope {
+				batch.map { track -> async { track to findInLibrary(track) } }.awaitAll()
+			}
+			onProgress(result())
+		}
+		return result().also {
+			cached = System.currentTimeMillis() to it
+			cachedUser = account
+		}
 	}
 
 	/** LB Radio for the artists played most on the server, or random ones if nothing is played yet. */
 	private suspend fun radioTracks(): List<RecommendedTrack> {
-		val albums = sessionManager.api.getAlbumsID3(ApiAlbumListType.Frequent, 30)
-			.ifEmpty { sessionManager.api.getAlbumsID3(ApiAlbumListType.Random, 30) }
-		val seeds = albums.mapNotNull { it.artistName?.takeIf(String::isNotBlank) }
+		// With the server unreachable, seed from songs cached locally; matching then uses the local DB.
+		val artists = attempt {
+			sessionManager.api.getAlbumsID3(ApiAlbumListType.Frequent, 30)
+				.ifEmpty { sessionManager.api.getAlbumsID3(ApiAlbumListType.Random, 30) }
+				.map { it.artistName }
+		}.getOrElse { songDao.getRandomSongsList(30).map { it.artistName } }
+		// Compilations credit "Various Artists", which wastes a seed.
+		val seeds = artists.mapNotNull { name ->
+			name?.takeIf { it.isNotBlank() && !it.trim().equals("Various Artists", ignoreCase = true) }
+		}
 			.distinct()
 			.take(RADIO_SEED_ARTISTS)
-		return interleave(seeds.map { artist ->
-			// An artist ListenBrainz doesn't know just contributes nothing.
-			runCatching {
+		return interleave(successesOrThrow(seeds.map { artist ->
+			attempt {
 				val prompt = URLEncoder.encode(radioPrompt(artist), "UTF-8")
-				parseRadioTracks(listenBrainzGet("$API_URL/explore/lb-radio?prompt=$prompt&mode=easy"))
-			}.getOrDefault(emptyList())
-		})
+				try {
+					parseRadioTracks(listenBrainzGet("$API_URL/explore/lb-radio?prompt=$prompt&mode=easy"))
+				} catch (e: ListenBrainzException) {
+					// An artist ListenBrainz doesn't know just contributes nothing.
+					if (e.status == 400 || e.status == 404) emptyList() else throw e
+				}
+			}
+		}))
 	}
 
-	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? =
-		searchRepository.search("${track.title} ${track.artist}")
-			.filterIsInstance<DomainSong>()
-			.firstOrNull { isSameTrack(it.title, it.artistName, track) }
+	/**
+	 * The server needs every search word to match, so extra credits or version tags would hide
+	 * the song: search the clean title with the first artist, then the clean title alone (which
+	 * also works against the local database when the server is unreachable).
+	 */
+	private suspend fun findInLibrary(track: RecommendedTrack): DomainSong? {
+		val title = cleanTitle(track.title).ifEmpty { track.title }
+		for (query in listOf("$title ${primaryArtist(track.artist)}".trim(), title).distinct()) {
+			searchRepository.search(query)
+				.filterIsInstance<DomainSong>()
+				.firstOrNull { isSameTrack(it.title, it.artistName, track) }
+				?.let { return it }
+		}
+		return null
+	}
 
 	private suspend fun listenBrainzGet(url: String): String {
-		val response = listenBrainz.get(url) {
+		suspend fun fetch() = listenBrainz.get(url) {
 			if (token.isNotEmpty()) header(HttpHeaders.Authorization, "Token $token")
 		}
-		check(response.status.isSuccess()) { "ListenBrainz returned ${response.status.value}" }
-		return response.bodyAsText()
+		var response = fetch()
+		if (response.status == HttpStatusCode.TooManyRequests) {
+			// One retry after the wait LB asks for, capped so the page doesn't hang.
+			val wait = response.headers["X-RateLimit-Reset-In"]?.toLongOrNull() ?: 1
+			delay(wait.coerceIn(1, 10).seconds)
+			response = fetch()
+		}
+		if (!response.status.isSuccess()) throw ListenBrainzException(response.status.value)
+		// LB answers 204 when it has nothing yet; parsers read "{}" as empty.
+		return response.bodyAsText().ifBlank { "{}" }
 	}
 
-	private suspend fun linkServer(newToken: String): Boolean = runCatching {
+	private suspend fun linkServer(newToken: String): Boolean = attempt {
 		navidrome.use { client, base, auth ->
 			client.put("$base/api/listenbrainz/link") {
 				header(NavidromeSession.AUTH_HEADER, auth)

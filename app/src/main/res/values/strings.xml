@@ -149,6 +149,8 @@
 	<string name="for_you_empty">ListenBrainz has no recommendations for you yet. They appear once it has enough listening history.</string>
 	<string name="for_you_from_radio">Based on artists you play most. Your personal ListenBrainz picks will replace these once ListenBrainz has made them.</string>
 	<string name="for_you_failed">Could not load recommendations. Check your connection.</string>
+	<string name="for_you_token_invalid">ListenBrainz no longer accepts your token. Link your account again in ListenBrainz settings.</string>
+	<string name="for_you_rate_limited">ListenBrainz is busy right now. Try again in a minute.</string>
 	<string name="listenbrainz_intro">Paste your user token from the ListenBrainz settings page.</string>
 	<string name="listenbrainz_token">User token</string>
 	<string name="listenbrainz_invalid_token">ListenBrainz rejected that token.</string>
@@ -157,6 +159,8 @@
 	<string name="listenbrainz_scrobbling_on">Your server is scrobbling to this account.</string>
 	<string name="listenbrainz_scrobbling_off">Your server could not be linked, so plays are not being scrobbled. Turn on ListenBrainz in the personal settings of Navidrome.</string>
 	<string name="listenbrainz_scrobbling_unknown">Could not check whether your server is scrobbling.</string>
+	<string name="listenbrainz_unlink_failed">Could not unlink your server, so it may keep sending your plays to ListenBrainz. Try again, or unlink in the app only.</string>
+	<string name="action_unlink_app_only">Unlink in the app only</string>
 	<string name="action_retry">Try again</string>
 	<string name="action_link_account">Link account</string>
 	<string name="action_unlink_account">Unlink account</string>

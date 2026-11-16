@@ -2,6 +2,7 @@ package paige.navic.domain.repository
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -81,5 +82,57 @@ class ListenBrainzParsingTest {
 		assertFalse(isSameTrack("Aruarian Dance", "Nujabes", track))
 		assertFalse(isSameTrack("Battlecry", "Someone Else", track))
 		assertFalse(isSameTrack("Battlecry", null, track))
+	}
+
+	@Test
+	fun oneFailedSourceKeepsTheRest() {
+		val ok = Result.success(listOf(1))
+		val bad = Result.failure<List<Int>>(ListenBrainzException(404))
+		assertEquals(listOf(listOf(1)), successesOrThrow(listOf(bad, ok)))
+		assertEquals(emptyList(), successesOrThrow(emptyList<Result<Int>>()))
+	}
+
+	@Test
+	fun allSourcesFailingReportsTheFirstError() {
+		val error = assertFailsWith<ListenBrainzException> {
+			successesOrThrow(listOf(Result.failure<Int>(ListenBrainzException(401)), Result.failure(ListenBrainzException(429))))
+		}
+		assertEquals(401, error.status)
+	}
+
+	@Test
+	fun matchingKeepsLiveAndRemixVersionsApart() {
+		val studio = RecommendedTrack("Song", "Band", null, null)
+		assertFalse(isSameTrack("Song (Live)", "Band", studio))
+		assertFalse(isSameTrack("Song - Remix", "Band", studio))
+		assertTrue(isSameTrack("Song - Remastered 2011", "Band", studio))
+		assertTrue(isSameTrack("Song [Live]", "Band", RecommendedTrack("Song (Live at Wembley)", "Band", null, null)))
+	}
+
+	@Test
+	fun bracketOnlyTitlesNeverMatch() {
+		assertFalse(isSameTrack("(Intro)", "Band", RecommendedTrack("[untitled]", "Band", null, null)))
+	}
+
+	@Test
+	fun cleansTitlesForSearching() {
+		assertEquals("Under Pressure", cleanTitle("Under Pressure (feat. David Bowie) [Remastered 2011]"))
+		assertEquals("Song", cleanTitle("Song ft. Someone"))
+		assertEquals("Song", cleanTitle("Song - 2011 Remaster"))
+		assertEquals("Part 1 - The Beginning", cleanTitle("Part 1 - The Beginning"))
+	}
+
+	@Test
+	fun picksTheFirstCreditedArtist() {
+		assertEquals("Queen", primaryArtist("Queen & David Bowie"))
+		assertEquals("Röyksopp", primaryArtist("Röyksopp feat. Susanne Sundfør"))
+		assertEquals("A", primaryArtist("A, B"))
+		assertEquals("A", primaryArtist("A x B"))
+		assertEquals("Nujabes", primaryArtist("Nujabes"))
+	}
+
+	@Test
+	fun multiArtistCreditsMatchTheLibraryArtist() {
+		assertTrue(isSameTrack("Under Pressure", "Queen", RecommendedTrack("Under Pressure", "Queen & David Bowie", null, null)))
 	}
 }

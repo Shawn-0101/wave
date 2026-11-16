@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import paige.navic.domain.repository.ListenBrainzException
 import paige.navic.domain.repository.ListenBrainzRepository
 import paige.navic.domain.repository.Recommendations
 import paige.navic.util.Logger
@@ -21,8 +22,16 @@ sealed interface ForYouState {
 	data object Loading : ForYouState
 	data object NotLinked : ForYouState
 	data object Empty : ForYouState
-	data object Failed : ForYouState
+	data class Failed(val reason: ForYouError) : ForYouState
 	data class Ready(val recommendations: Recommendations) : ForYouState
+}
+
+enum class ForYouError { TokenInvalid, RateLimited, Connection }
+
+internal fun forYouError(e: Throwable): ForYouError = when ((e as? ListenBrainzException)?.status) {
+	401, 403 -> ForYouError.TokenInvalid
+	429 -> ForYouError.RateLimited
+	else -> ForYouError.Connection
 }
 
 class ForYouViewModel(
@@ -35,7 +44,13 @@ class ForYouViewModel(
 		load()
 	}
 
-	fun load() {
+	/** Reloads unless recommendations are showing or loading. */
+	fun reloadIfStale() {
+		if (_state.value == ForYouState.NotLinked || _state.value is ForYouState.Failed) load()
+	}
+
+	/** [refresh] skips the cached result, for an explicit retry. */
+	fun load(refresh: Boolean = false) {
 		if (repository.user.isEmpty()) {
 			_state.value = ForYouState.NotLinked
 			return
@@ -43,7 +58,11 @@ class ForYouViewModel(
 		_state.value = ForYouState.Loading
 		viewModelScope.launch {
 			_state.value = try {
-				val result = repository.recommendations()
+				val result = repository.recommendations(refresh) { partial ->
+					if (partial.library.isNotEmpty() || partial.discover.isNotEmpty()) {
+						_state.value = ForYouState.Ready(partial)
+					}
+				}
 				if (result.library.isEmpty() && result.discover.isEmpty()) {
 					ForYouState.Empty
 				} else {
@@ -52,7 +71,7 @@ class ForYouViewModel(
 			} catch (e: Exception) {
 				if (e is CancellationException) throw e
 				Logger.e("ForYouViewModel", "Failed to load recommendations", e)
-				ForYouState.Failed
+				ForYouState.Failed(forYouError(e))
 			}
 		}
 	}

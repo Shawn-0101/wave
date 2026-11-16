@@ -36,6 +36,7 @@ import paige.navic.database.entity.SongEntity
 import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
+import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainArtist
 import paige.navic.util.Logger
@@ -53,7 +54,8 @@ class DbRepository(
 	private val radioDao: RadioDao,
 	private val lyricDao: LyricDao,
 	private val syncDao: SyncActionDao,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val downloadManager: DownloadManager
 ) {
 	private val concurrentRequestLimit = Semaphore(20)
 
@@ -144,6 +146,9 @@ class DbRepository(
 			}
 
 			albumDao.deleteObsoleteAlbums(validAlbumIds)
+			// songs gone from the server: drop their downloaded files too (no FK on downloads)
+			songDao.getAllSongIds().filter { it !in validSongIds }
+				.forEach { downloadManager.deleteDownload(it) }
 			songDao.deleteObsoleteSongs(validSongIds)
 			reapplyPendingActions()
 

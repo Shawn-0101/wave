@@ -26,6 +26,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -39,7 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterIsInstance
+import paige.navic.domain.repository.CollectionNotFoundException
 import com.materialkolor.dynamiccolor.ColorSpec
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
@@ -103,6 +109,14 @@ fun CollectionDetailScreen(
 	val collection = state.data?.collection
 
 	val selectedAlbum = state.data?.selectedAlbum
+
+	// keep the play-queue snapshot in step with the rows when a sync rewrites the playlist
+	LaunchedEffect(pagedPlaylistSongs) {
+		snapshotFlow { pagedPlaylistSongs.loadState.refresh }
+			.filterIsInstance<LoadState.NotLoading>()
+			.drop(1)
+			.collect { viewModel.refreshCollection(false) }
+	}
 	val isReachable by viewModel.isReachable.collectAsStateWithLifecycle()
 
 	var shareId by remember { mutableStateOf<String?>(null) }
@@ -112,6 +126,14 @@ fun CollectionDetailScreen(
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(emptyList())
 	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 	val backStack = LocalNavStack.current
+
+	// the album or playlist was removed (here, elsewhere, or by sync): leave instead of a blank page
+	val notFound = (state as? UiState.Error)?.error?.let {
+		it is CollectionNotFoundException || it.cause is CollectionNotFoundException
+	} == true
+	LaunchedEffect(notFound) {
+		if (notFound) backStack.removeLastOrNull()
+	}
 
 	val titleAlpha by remember {
 		derivedStateOf {
@@ -315,7 +337,10 @@ fun CollectionDetailScreen(
 									isPlaylist = true,
 									onClick = {
 										if (playerState.currentSong?.id != song.id) {
-											player.playNow(collection, index)
+											// the snapshot may lag the rows for a moment; never play a different song
+											val queueIndex = index.takeIf { collection.songs.getOrNull(it)?.id == song.id }
+												?: collection.songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+											player.playNow(collection, queueIndex)
 										} else {
 											player.togglePlay()
 										}
@@ -358,7 +383,8 @@ fun CollectionDetailScreen(
 					}
 
 					val isCollectionEmpty = if (collection is DomainPlaylist) {
-						pagedPlaylistSongs.itemCount == 0
+						pagedPlaylistSongs.loadState.refresh is LoadState.NotLoading &&
+							pagedPlaylistSongs.itemCount == 0
 					} else {
 						collection.songs.isEmpty()
 					}

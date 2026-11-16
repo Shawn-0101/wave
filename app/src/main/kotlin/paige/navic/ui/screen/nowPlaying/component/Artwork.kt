@@ -9,6 +9,8 @@ package paige.navic.ui.screen.nowPlaying.component
 import paige.navic.ui.component.common.VinylDisc
 import paige.navic.ui.component.common.VinylState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import paige.navic.playback.exoplayer.impl.playback.Scratcher
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import paige.navic.domain.model.settings.NowPlayingArtworkStyle
@@ -70,6 +72,18 @@ fun NowPlayingArtwork(
 			val isCurrent = playerState.currentSong?.id == song.id && !swapping
 			val context = LocalContext.current
 			val scope = rememberCoroutineScope()
+			val scratcher = remember { Scratcher() }
+			DisposableEffect(scratcher) {
+				onDispose {
+					// Leaving mid-scratch must not leave the player muted or stuck scrubbing.
+					scratcher.stop()
+					if (vinylState.held) {
+						player.setMuted(false)
+						player.setScrubbing(false)
+						vinylState.held = false
+					}
+				}
+			}
 			VinylDisc(
 				coverArtId = song.coverArtId,
 				spinning = !playerState.isPaused && isCurrent,
@@ -78,7 +92,7 @@ fun NowPlayingArtwork(
 				progress = if (isCurrent) playerState.progress else 0f,
 				recordModifier = Modifier.graphicsLayer(recordMotion),
 				// The record you can play with is the one on the platter; tap and drag act on it.
-				modifier = if (isCurrent) artworkModifier.vinylDeck(vinylState, player, scope, context) else artworkModifier
+				modifier = if (isCurrent) artworkModifier.vinylDeck(vinylState, player, scope, context, scratcher) else artworkModifier
 			)
 			return@Box
 		}

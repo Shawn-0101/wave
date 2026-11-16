@@ -40,7 +40,8 @@ fun NowPlayingStarButton(
 	) {
 		Icon(
 			if (songIsStarred) Icons.Filled.Star else Icons.Outlined.Star,
-			contentDescription = stringResource(R.string.action_star)
+			// Say what a tap does, so TalkBack users can tell a starred song apart.
+			contentDescription = stringResource(if (songIsStarred) R.string.action_remove_star else R.string.action_star)
 		)
 	}
 }

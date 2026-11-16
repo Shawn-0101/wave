@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +95,16 @@ fun LyricsScreen(
 			wasPlayingBeforeSelection = !playerState.isPaused
 			player.pause()
 			isSelecting = true
+		}
+	}
+
+	// Closing lyrics mid-selection must not leave the music paused (rotation keeps the selection).
+	val activity = LocalActivity.current
+	val currentIsSelecting by rememberUpdatedState(isSelecting)
+	val currentWasPlaying by rememberUpdatedState(wasPlayingBeforeSelection)
+	DisposableEffect(player) {
+		onDispose {
+			if (currentIsSelecting && currentWasPlaying && activity?.isChangingConfigurations != true) player.resume()
 		}
 	}
 
@@ -180,8 +193,8 @@ fun LyricsScreen(
 					onDismiss = { shareSheetOpen = false },
 					onShare = {
 						shareSheetOpen = false
-						isSelecting = false
-						selectedIndices.clear()
+						// Leaving selection resumes the music that selecting paused.
+						toggleIsSelecting()
 					}
 				)
 			}

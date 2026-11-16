@@ -28,6 +28,8 @@ open class NowPlayingReceiver(
 
 	override fun onReceive(context: Context, intent: Intent) {
 		super.onReceive(context, intent)
+		// System widget updates (resize, re-add, reboot) carry no song; keep what the widget shows.
+		if (intent.action != "${context.packageName}.NOW_PLAYING_UPDATED") return
 
 		val isPlaying = intent.getBooleanExtra("isPlaying", false)
 		val title = intent.getStringExtra("title") ?: ""

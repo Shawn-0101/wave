@@ -79,7 +79,8 @@ fun NowPlayingInfoRow(
 					},
 					inlineContent = InlineExplicitIconLarge,
 					modifier = Modifier.clickable(onClick = dropUnlessResumed {
-						song.albumId?.let {
+						// Always the song's own album, like Spotify; radio streams have none to open.
+						song.albumId?.takeUnless { song.id.startsWith("radio_") }?.let { albumId ->
 							backStack.removeLastOrNull()
 
 							val lastScreen = backStack.lastOrNull()
@@ -92,11 +93,7 @@ fun NowPlayingInfoRow(
 
 							if (!isSameAlbum)
 								backStack.add(
-									Screen.CollectionDetail(
-										playerState.currentCollection?.id
-											?: return@dropUnlessResumed,
-										""
-									)
+									Screen.CollectionDetail(albumId, "")
 								)
 						}
 					}),

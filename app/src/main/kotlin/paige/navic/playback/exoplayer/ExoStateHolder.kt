@@ -6,6 +6,7 @@
 
 package paige.navic.playback.exoplayer
 
+import paige.navic.MainActivity
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioLevelProcessor
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -327,12 +328,11 @@ class ExoStateHolder : KoinComponent {
 			sessionManager,
 			storageManager
 		)
-		val sessionIntent = context.packageManager
-			.getLaunchIntentForPackage(context.packageName)
-			?.apply {
-				flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or
-					Intent.FLAG_ACTIVITY_CLEAR_TOP
-			}
+		// The activity itself, not the launcher alias: switching the app icon disables that alias.
+		val sessionIntent = Intent(context, MainActivity::class.java).apply {
+			flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or
+				Intent.FLAG_ACTIVITY_CLEAR_TOP
+		}
 
 		val sessionPendingIntent = PendingIntent.getActivity(
 			context,

@@ -105,6 +105,8 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 		exoEqualizerManager.releaseEqualizer()
 		scrobbleListener.release()
 		serviceScope.cancel()
+		// The equalizer config collector would otherwise outlive the service and pile up on restarts.
+		scope.cancel()
 		stopForeground(STOP_FOREGROUND_REMOVE)
 		stateHolder.destroySession()
 		super.onDestroy()

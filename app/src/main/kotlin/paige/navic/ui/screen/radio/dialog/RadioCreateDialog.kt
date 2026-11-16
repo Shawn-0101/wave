@@ -32,6 +32,7 @@ import paige.navic.ui.component.dialog.FormDialog
 import paige.navic.ui.core.UiState
 import paige.navic.ui.icons.Icons
 import paige.navic.ui.icons.outlined.Radio
+import paige.navic.ui.screen.radio.viewmodel.isValidStreamUrl
 import paige.navic.ui.screen.radio.viewmodel.RadioCreateDialogViewModel
 
 @Composable
@@ -41,6 +42,8 @@ fun RadioCreateDialog(
 ) {
 	val viewModel = koinViewModel<RadioCreateDialogViewModel>()
 	val state by viewModel.uiState.collectAsStateWithLifecycle()
+	// A failed attempt's error shouldn't greet the next opening of the form.
+	LaunchedEffect(viewModel) { viewModel.resetError() }
 
 	LaunchedEffect(Unit) {
 		viewModel.events.collect { event ->
@@ -63,7 +66,7 @@ fun RadioCreateDialog(
 				onClick = viewModel::create,
 				enabled = state !is UiState.Loading
 					&& viewModel.name.text.isNotBlank()
-					&& viewModel.streamUrl.text.isNotBlank(),
+					&& isValidStreamUrl(viewModel.streamUrl.text),
 				shapes = SegmentedListButtonDefaults.shapes(index = 0, count = 2),
 				colors = SegmentedListButtonDefaults.primaryColors()
 			) {

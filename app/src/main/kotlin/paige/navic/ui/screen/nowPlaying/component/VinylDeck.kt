@@ -71,9 +71,10 @@ fun Modifier.vinylDeck(
 	state: VinylState,
 	player: MediaPlayer,
 	scope: CoroutineScope,
-	context: Context
+	context: Context,
+	scratcher: Scratcher,
+	scratchSound: Boolean = true
 ): Modifier {
-	val scratcher = Scratcher()
 	val vibrator = vibratorOf(context)
 	var coastJob: Job? = null
 	var scratches = 0
@@ -92,6 +93,11 @@ fun Modifier.vinylDeck(
 			if (coastJob?.isActive == true) return@awaitEachGesture
 
 			val playing = !player.uiState.value.isPaused
+			val grabSong = player.uiState.value.currentSong?.id
+			// Only seek back if the record still holds the song the finger grabbed.
+			fun seekGrabbed(ms: Long) {
+				if (player.uiState.value.currentSong?.id == grabSong) player.seekToMs(ms)
+			}
 			val rate = ScratchTape.sampleRate
 			var scratching = false
 			var grabFrame = 0L
@@ -106,90 +112,113 @@ fun Modifier.vinylDeck(
 			var lastSeek = 0L
 			var upTime = down.uptimeMillis
 
-			while (true) {
-				val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-				if (!change.pressed) {
-					change.consume()
-					upTime = change.uptimeMillis
-					break
-				}
-				if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-					dragging = true
-					player.setScrubbing(true)
-					state.held = true
-					state.velocity = 0f
-					grabMs = player.positionMs()
-					if (playing && rate > 0) {
-						scratching = true
-						scratches++
-						grabFrame = ScratchTape.heardFrame()
-						scratcher.start(grabFrame)
-						player.setMuted(true)
+			var coasting = false
+			try {
+				while (true) {
+					val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+					if (!change.pressed) {
+						change.consume()
+						upTime = change.uptimeMillis
+						break
+					}
+					if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+						dragging = true
+						player.setScrubbing(true)
+						state.held = true
+						state.velocity = 0f
+						grabMs = player.positionMs()
+						// Without the scratch sound (audio offload has no tape), dragging seeks silently.
+				if (playing && rate > 0 && scratchSound) {
+							scratching = true
+							scratches++
+							grabFrame = ScratchTape.heardFrame()
+							scratcher.start(grabFrame)
+							player.setMuted(true)
+						}
+					}
+					if (change.positionChange() != Offset.Zero) change.consume()
+					if (!dragging) continue
+
+					val angle = angleOf(change.position)
+					val delta = turnBetween(lastAngle, angle)
+					val dt = (change.uptimeMillis - lastTime).coerceAtLeast(1L) / 1000f
+					lastAngle = angle
+					lastTime = change.uptimeMillis
+					state.angle = (state.angle + delta) % 360f
+					turned += delta
+					speed += (delta / dt - speed) * .5f
+
+					sinceTick += abs(delta)
+					if (sinceTick >= TICK_DEGREES) {
+						sinceTick = 0f
+						vibrator?.tick()
+					}
+					if (scratching) {
+						scratcher.moveTo(grabFrame + degreesToFrames(turned, rate))
+					} else if (change.uptimeMillis - lastSeek >= SEEK_EVERY_MS) {
+						lastSeek = change.uptimeMillis
+						seekGrabbed(grabMs + degreesToMs(turned))
 					}
 				}
-				if (change.positionChange() != Offset.Zero) change.consume()
-				if (!dragging) continue
 
-				val angle = angleOf(change.position)
-				val delta = turnBetween(lastAngle, angle)
-				val dt = (change.uptimeMillis - lastTime).coerceAtLeast(1L) / 1000f
-				lastAngle = angle
-				lastTime = change.uptimeMillis
-				state.angle = (state.angle + delta) % 360f
-				turned += delta
-				speed += (delta / dt - speed) * .5f
-
-				sinceTick += abs(delta)
-				if (sinceTick >= TICK_DEGREES) {
-					sinceTick = 0f
-					vibrator?.tick()
-				}
-				if (scratching) {
-					scratcher.moveTo(grabFrame + degreesToFrames(turned, rate))
-				} else if (change.uptimeMillis - lastSeek >= SEEK_EVERY_MS) {
-					lastSeek = change.uptimeMillis
-					player.seekToMs(grabMs + degreesToMs(turned))
-				}
-			}
-
-			when {
-				!dragging -> if (upTime - down.uptimeMillis <= TAP_MAX_MS) player.togglePlay()
-				!scratching -> {
-					player.seekToMs(grabMs + degreesToMs(turned))
-					state.held = false
-					player.setScrubbing(false)
-				}
-				else -> coastJob = scope.launch {
-					val scratch = scratches
-					// A flick keeps the record turning, quickly settling back to normal speed.
-					if (abs(speed) >= FLING_DEGREES_PER_SECOND) {
-						var last = -1L
-						var flung = speed
-						while (abs(flung - PLAYING_DEGREES_PER_SECOND) > 30f) {
-							withFrameNanos { now ->
-								val seconds = if (last < 0) 0f else (now - last) / 1_000_000_000f
-								last = now
-								flung = flingSpeed(flung, seconds)
-								turned += flung * seconds
-								state.angle = (state.angle + flung * seconds) % 360f
-								scratcher.moveTo(grabFrame + degreesToFrames(turned, rate))
+				when {
+					!dragging -> if (upTime - down.uptimeMillis <= TAP_MAX_MS) player.togglePlay()
+					!scratching -> {
+						seekGrabbed(grabMs + degreesToMs(turned))
+						state.held = false
+						player.setScrubbing(false)
+					}
+					else -> {
+						coasting = true
+						coastJob = scope.launch {
+							try {
+								val scratch = scratches
+								// A flick keeps the record turning, quickly settling back to normal speed.
+								if (abs(speed) >= FLING_DEGREES_PER_SECOND) {
+									var last = -1L
+									var flung = speed
+									while (abs(flung - PLAYING_DEGREES_PER_SECOND) > 30f) {
+										withFrameNanos { now ->
+											val seconds = if (last < 0) 0f else (now - last) / 1_000_000_000f
+											last = now
+											flung = flingSpeed(flung, seconds)
+											turned += flung * seconds
+											state.angle = (state.angle + flung * seconds) % 360f
+											scratcher.moveTo(grabFrame + degreesToFrames(turned, rate))
+										}
+									}
+								}
+								val frame = scratcher.stop()
+								seekGrabbed(grabMs + ((frame - grabFrame) / rate * 1000).toLong())
+								state.velocity = RECORD_DEGREES_PER_SECOND
+								state.held = false
+								delay(UNMUTE_AFTER_SEEK_MS)
+								// Leave the sound off if a new scratch began meanwhile.
+								if (scratch == scratches) {
+									player.setMuted(false)
+									player.setScrubbing(false)
+								}
+							} finally {
+								// Cancelled mid-coast (song change, screen closed): hand the music back anyway.
+								if (state.held || player.uiState.value.isScrubbing) releaseRecord(state, player, scratcher)
 							}
 						}
 					}
-					val frame = scratcher.stop()
-					player.seekToMs(grabMs + ((frame - grabFrame) / rate * 1000).toLong())
-					state.velocity = RECORD_DEGREES_PER_SECOND
-					state.held = false
-					delay(UNMUTE_AFTER_SEEK_MS)
-					// Leave the sound off if a new scratch began meanwhile.
-					if (scratch == scratches) {
-						player.setMuted(false)
-						player.setScrubbing(false)
-					}
 				}
+			} finally {
+				// The gesture was cut short (song change, rotation, screen closed): never leave the player muted or scrubbing.
+				if (dragging && !coasting) releaseRecord(state, player, scratcher)
 			}
 		}
 	}
+}
+
+/** Stops the scratch sound and gives the music back its volume and progress. */
+private fun releaseRecord(state: VinylState, player: MediaPlayer, scratcher: Scratcher) {
+	scratcher.stop()
+	player.setMuted(false)
+	player.setScrubbing(false)
+	state.held = false
 }
 
 private fun vibratorOf(context: Context): Vibrator? =

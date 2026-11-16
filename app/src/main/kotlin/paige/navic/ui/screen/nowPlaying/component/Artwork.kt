@@ -9,6 +9,8 @@ package paige.navic.ui.screen.nowPlaying.component
 import paige.navic.ui.component.common.VinylDisc
 import paige.navic.ui.component.common.VinylState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import paige.navic.playback.exoplayer.impl.playback.Scratcher
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import paige.navic.domain.model.settings.NowPlayingArtworkStyle
@@ -26,6 +28,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import paige.navic.R
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -70,6 +79,19 @@ fun NowPlayingArtwork(
 			val isCurrent = playerState.currentSong?.id == song.id && !swapping
 			val context = LocalContext.current
 			val scope = rememberCoroutineScope()
+			val scratcher = remember { Scratcher() }
+			val recordLabel = stringResource(if (playerState.isPaused) R.string.action_play else R.string.action_pause)
+			DisposableEffect(scratcher) {
+				onDispose {
+					// Leaving mid-scratch must not leave the player muted or stuck scrubbing.
+					scratcher.stop()
+					if (vinylState.held) {
+						player.setMuted(false)
+						player.setScrubbing(false)
+						vinylState.held = false
+					}
+				}
+			}
 			VinylDisc(
 				coverArtId = song.coverArtId,
 				spinning = !playerState.isPaused && isCurrent,
@@ -78,7 +100,13 @@ fun NowPlayingArtwork(
 				progress = if (isCurrent) playerState.progress else 0f,
 				recordModifier = Modifier.graphicsLayer(recordMotion),
 				// The record you can play with is the one on the platter; tap and drag act on it.
-				modifier = if (isCurrent) artworkModifier.vinylDeck(vinylState, player, scope, context) else artworkModifier
+				modifier = if (isCurrent) artworkModifier
+						.semantics {
+							role = Role.Button
+							contentDescription = recordLabel
+							onClick(label = recordLabel) { player.togglePlay(); true }
+						}
+						.vinylDeck(vinylState, player, scope, context, scratcher, scratchSound = !preferenceManager.audioOffload) else artworkModifier
 			)
 			return@Box
 		}
@@ -86,6 +114,7 @@ fun NowPlayingArtwork(
 			coverArtId = song.coverArtId,
 			modifier = artworkModifier.graphicsLayer(recordMotion),
 			shadowElevation = 8.dp,
+			contentDescription = if (onClick != null) stringResource(R.string.action_lyrics) else null,
 			onClick = onClick
 		)
 		if (song.coverArtId == null) {

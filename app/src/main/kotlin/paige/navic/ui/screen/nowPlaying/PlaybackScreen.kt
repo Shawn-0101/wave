@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.playback.MediaPlayer
 import paige.navic.ui.util.rememberDraggableListState
 import kotlin.math.round
@@ -62,6 +64,9 @@ fun PlaybackSpeedScreen() {
 	}
 
 	val selectedSpeed = playerState.playbackSpeed
+	// Float output bypasses the speed processor, so changing the speed would do nothing.
+	val speedLocked = koinInject<PreferenceManager>().floatOutputEnabled
+	val lockedAlpha = Modifier.alpha(if (speedLocked) .38f else 1f)
 	val playbackSpeeds = listOf(
 		1.0f,
 		1.25f,
@@ -80,6 +85,14 @@ fun PlaybackSpeedScreen() {
 			.only(WindowInsetsSides.Bottom)
 			.asPaddingValues()
 	) {
+		if (speedLocked) item {
+			Text(
+				text = stringResource(R.string.info_speed_float_output),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+			)
+		}
 		item {
 			Row(
 				modifier = Modifier
@@ -88,6 +101,7 @@ fun PlaybackSpeedScreen() {
 				verticalAlignment = Alignment.CenterVertically
 			) {
 				Slider(
+					enabled = !speedLocked,
 					value = selectedSpeed,
 					onValueChange = { newValue ->
 						val snappedValue = round(newValue * 100) / 100f
@@ -108,7 +122,7 @@ fun PlaybackSpeedScreen() {
 
 		item {
 			Column(
-				modifier = Modifier
+				modifier = lockedAlpha
 					.fillMaxWidth()
 					.padding(bottom = 16.dp),
 				horizontalAlignment = Alignment.CenterHorizontally,
@@ -131,7 +145,7 @@ fun PlaybackSpeedScreen() {
 						val isSelected = speed == selectedSpeed
 						SurfaceButton(
 							modifier = Modifier.weight(1f),
-							onClick = { player.setPlaybackSpeed(speed) },
+							onClick = { if (!speedLocked) player.setPlaybackSpeed(speed) },
 							text = "$speed",
 							isSelected = isSelected
 						)
@@ -143,7 +157,8 @@ fun PlaybackSpeedScreen() {
 		item {
 			val interactionSource = remember { MutableInteractionSource() }
 			ListItem(
-				onClick = { player.setPreservePitch(!playerState.preservePitch) },
+				onClick = { if (!speedLocked) player.setPreservePitch(!playerState.preservePitch) },
+				modifier = lockedAlpha,
 				interactionSource = interactionSource,
 				content = { Text(stringResource(R.string.option_preserve_pitch)) },
 				colors = ListItemDefaults.colors(containerColor = Color.Transparent),

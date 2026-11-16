@@ -13,6 +13,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,12 +57,26 @@ fun NowPlayingProgressBar() {
 			awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
 			fingerDown[0] = true
 			// The slider claims the drag, so wait for the lift ourselves rather than give up on it.
-			do {
-				val event = awaitPointerEvent(PointerEventPass.Initial)
-			} while (event.changes.any { it.pressed })
-			fingerDown[0] = false
-			if (player.uiState.value.isScrubbing) {
-				player.seek(sliderState.value)
+			var lifted = false
+			try {
+				do {
+					val event = awaitPointerEvent(PointerEventPass.Initial)
+				} while (event.changes.any { it.pressed })
+				lifted = true
+			} finally {
+				fingerDown[0] = false
+				if (player.uiState.value.isScrubbing) {
+					// A drag cut short (rotation, back) keeps the old position but must stop scrubbing.
+					if (lifted) player.seek(sliderState.value)
+					player.setScrubbing(false)
+				}
+			}
+		}
+	}
+	DisposableEffect(player) {
+		onDispose {
+			if (fingerDown[0]) {
+				fingerDown[0] = false
 				player.setScrubbing(false)
 			}
 		}

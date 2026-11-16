@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -82,7 +83,8 @@ fun NowPlayingArtworkPager(
 		lift.animateTo(0f, tween(SETTLE_MS))
 	}
 
-	val swapping = shown.id != current.id || lift.value > 0f
+	// derived, so the pager doesn't recompose on every frame of the swap animation
+	val swapping by remember(current.id) { derivedStateOf { shown.id != current.id || lift.value > 0f } }
 	val recordMotion: GraphicsLayerScope.() -> Unit = {
 		val scale = 1f + LIFT_SCALE * lift.value
 		scaleX = scale

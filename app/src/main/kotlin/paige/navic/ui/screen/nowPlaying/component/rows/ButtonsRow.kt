@@ -34,7 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -144,7 +144,7 @@ fun NowPlayingButtonsRow() {
 			modifier = Modifier
 				.weight(1.3f)
 				.aspectRatio(1f)
-				.scale(scale.value)
+				.graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 				.clip(CircleShape)
 				.indication(interactionSource, ripple(color = Color.Black)),
 			colors = IconButtonDefaults.filledIconButtonColors(),

@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,8 +82,16 @@ fun SettingsCustomHeadersScreen() {
 		preferenceManager.customHeaders = headers
 			.filter { it.key.isNotBlank() && it.value.isNotBlank() }
 			.joinToString("\n") { "${it.key}:${it.value}" }
-		sessionManager.refreshClient()
-		exoStateHolder.reloadNetworkDataSource()
+	}
+	// applied once on leaving: reloading the stream on every keystroke made playback stutter
+	DisposableEffect(Unit) {
+		val before = preferenceManager.customHeaders
+		onDispose {
+			if (preferenceManager.customHeaders != before) {
+				sessionManager.refreshClient()
+				exoStateHolder.reloadNetworkDataSource()
+			}
+		}
 	}
 
 	Scaffold(

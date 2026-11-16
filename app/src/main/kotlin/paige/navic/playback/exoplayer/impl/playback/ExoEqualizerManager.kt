@@ -100,7 +100,8 @@ class ExoEqualizerManager(
 	private fun applyEqualizerMode(mode: EqualizerMode, closeCurrentSession: Boolean) {
 		equalizerMode = mode
 		if (closeCurrentSession) {
-			releaseEqualizer()
+			// Keep the session id: the player's audio session lives on across a mode switch.
+			releaseEffects()
 		}
 
 		when (mode) {
@@ -133,12 +134,16 @@ class ExoEqualizerManager(
 				putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
 			}
 		)
-		currentAudioSessionId = C.AUDIO_SESSION_ID_UNSET
 	}
 
-	fun releaseEqualizer() {
+	private fun releaseEffects() {
 		this.equalizer?.release()
 		this.equalizer = null
 		closeAudioEffectSession()
+	}
+
+	fun releaseEqualizer() {
+		releaseEffects()
+		currentAudioSessionId = C.AUDIO_SESSION_ID_UNSET
 	}
 }

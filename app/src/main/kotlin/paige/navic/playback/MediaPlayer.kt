@@ -21,6 +21,8 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import com.google.common.util.concurrent.SettableFuture
 import androidx.media3.session.SessionCommand
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -275,6 +277,22 @@ class MediaPlayer(
 		preferenceManager: PreferenceManager
 	): Boolean {
 		return !preferenceManager.shushQueueDuplicateDialog && uiState.value.queue.any { it.id == songId }
+	}
+
+	/** The saved queue, so a widget, headset or Bluetooth play can resume while the app is closed. */
+	fun playbackResumption(): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+		val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+		launch {
+			runCatching {
+				val state = stateRepository.state.first()
+				require(state.queue.isNotEmpty()) { "Nothing to resume" }
+				val items = withContext(Dispatchers.Default) { state.queue.map { it.toMediaItem() } }
+				val index = state.currentIndex.takeIf { it in items.indices } ?: 0
+				val durationMs = state.queue[index].duration.inWholeMilliseconds
+				MediaSession.MediaItemsWithStartPosition(items, index, (state.progress * durationMs).toLong())
+			}.onSuccess { future.set(it) }.onFailure { future.setException(it) }
+		}
+		return future
 	}
 
 	private suspend fun restoreState() {

@@ -10,13 +10,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
+import androidx.glance.action.ActionParameters
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.media3.session.MediaController
+import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import paige.navic.playback.exoplayer.ExoStateHolder
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.provideContent
@@ -70,7 +77,7 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 	)
 
 	/**
-	 * Used to send pause/play/skip events.
+	 * Used to send play/pause events (and to resume playback while the app is closed).
 	 *
 	 * e.g. `.clickable(actionSendBroadcast(createMediaIntent(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)))`
 	 */
@@ -78,8 +85,6 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 		Intent(Intent.ACTION_MEDIA_BUTTON).apply {
 			putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
 			component = ComponentName(context, "androidx.media3.session.MediaButtonReceiver")
-			// Intents that differ only in extras share one PendingIntent, so every button would send the same key.
-			data = Uri.parse("navic-widget://media-button/$keyCode")
 		}
 
 	protected fun launchIntent(context: Context) = Intent(context, MainActivity::class.java).apply {
@@ -96,5 +101,32 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 			.allowHardware(false)
 			.build()
 		return (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()
+	}
+}
+
+/**
+ * Skips through the media session itself: Media3's MediaButtonReceiver drops every key except play on
+ * Android 8+, so a NEXT or PREVIOUS media button from a widget never reached the player.
+ */
+class SkipAction : ActionCallback {
+	override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+		// A MediaController lives on the main thread.
+		withContext(Dispatchers.Main) {
+			// The callback's context is a broadcast receiver's, which may not bind to the service.
+			val app = context.applicationContext
+			val future = MediaController.Builder(app, ExoStateHolder.newSessionToken(app)).buildAsync()
+			val controller = suspendCancellableCoroutine { continuation ->
+				future.addListener({ continuation.resumeWith(runCatching { future.get() }) }, MoreExecutors.directExecutor())
+			}
+			try {
+				if (parameters[forward] == true) controller.seekToNext() else controller.seekToPrevious()
+			} finally {
+				controller.release()
+			}
+		}
+	}
+
+	companion object {
+		val forward = ActionParameters.Key<Boolean>("forward")
 	}
 }

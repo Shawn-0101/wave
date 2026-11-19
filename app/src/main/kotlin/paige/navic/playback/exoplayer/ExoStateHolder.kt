@@ -58,6 +58,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import org.koin.java.KoinJavaComponent
+import paige.navic.playback.MediaPlayer
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.SessionManager
@@ -153,6 +155,15 @@ class ExoStateHolder : KoinComponent {
 
 			return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
 		}
+
+		// Without this, a widget or headset play while the app is closed starts the service with nothing
+		// to play, it never goes foreground, and Android kills the app.
+		override fun onPlaybackResumption(
+			mediaSession: MediaSession,
+			controller: MediaSession.ControllerInfo,
+			isForPlayback: Boolean
+		): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+			KoinJavaComponent.get<MediaPlayer>(MediaPlayer::class.java).playbackResumption()
 	}
 
 	private val extractorsFactory = ExtractorsFactory {

@@ -40,6 +40,9 @@ import androidx.glance.unit.ColorProvider
 import paige.navic.R
 import paige.navic.util.appWidgetInnerCornerRadius
 import paige.navic.widget.nowplaying.NowPlayingWidget
+import paige.navic.widget.nowplaying.SkipAction
+import androidx.glance.action.actionParametersOf
+import androidx.glance.appwidget.action.actionRunCallback
 
 class MiniPlayerWidget : NowPlayingWidget() {
 
@@ -107,12 +110,7 @@ class MiniPlayerWidget : NowPlayingWidget() {
 					imageProvider = ImageProvider(R.drawable.ic_previous),
 					contentDescription = "Previous",
 					contentColor = GlanceTheme.colors.onPrimaryContainer,
-					onClick = actionSendBroadcast(
-						createMediaIntent(
-							context,
-							KeyEvent.KEYCODE_MEDIA_PREVIOUS
-						)
-					),
+					onClick = actionRunCallback<SkipAction>(actionParametersOf(SkipAction.forward to false)),
 					backgroundColor = null
 				)
 				CircleIconButton(
@@ -131,12 +129,7 @@ class MiniPlayerWidget : NowPlayingWidget() {
 					imageProvider = ImageProvider(R.drawable.ic_next),
 					contentDescription = "Next",
 					contentColor = GlanceTheme.colors.onPrimaryContainer,
-					onClick = actionSendBroadcast(
-						createMediaIntent(
-							context,
-							KeyEvent.KEYCODE_MEDIA_NEXT
-						)
-					),
+					onClick = actionRunCallback<SkipAction>(actionParametersOf(SkipAction.forward to true)),
 					backgroundColor = null
 				)
 			}

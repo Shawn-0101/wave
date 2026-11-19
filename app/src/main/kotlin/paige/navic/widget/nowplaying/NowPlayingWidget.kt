@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,6 +78,8 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 		Intent(Intent.ACTION_MEDIA_BUTTON).apply {
 			putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
 			component = ComponentName(context, "androidx.media3.session.MediaButtonReceiver")
+			// Intents that differ only in extras share one PendingIntent, so every button would send the same key.
+			data = Uri.parse("navic-widget://media-button/$keyCode")
 		}
 
 	protected fun launchIntent(context: Context) = Intent(context, MainActivity::class.java).apply {

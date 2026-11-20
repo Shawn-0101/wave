@@ -6,7 +6,6 @@
 
 package paige.navic.ui.screen.foryou
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,11 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,11 +33,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
+import paige.navic.ui.component.common.Monogram
+import paige.navic.ui.component.common.SegmentedListItem
+import paige.navic.ui.component.common.SegmentedListItemDefaults
+import paige.navic.ui.component.layout.ArtGridItem
+import paige.navic.ui.icons.Icons
+import paige.navic.ui.icons.outlined.ChevronForward
+import paige.navic.ui.util.entrance
+import paige.navic.ui.util.rememberEntrance
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.ui.LinkManager
 import paige.navic.domain.repository.Recommendations
 import paige.navic.playback.MediaPlayer
-import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.NestedTopBarDefaults
 import paige.navic.ui.navigation.Screen
@@ -100,49 +109,65 @@ fun ForYouScreen() {
 private fun Content(recommendations: Recommendations) {
 	val player = koinInject<MediaPlayer>()
 	val linkManager = koinInject<LinkManager>()
+	val entrance = rememberEntrance()
+	val discover = recommendations.discover
 
-	LazyColumn {
+	LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
 		if (recommendations.fromRadio) {
 			item {
 				Text(
 					text = stringResource(R.string.for_you_from_radio),
 					style = MaterialTheme.typography.bodyMedium,
 					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+					modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
 				)
 			}
 		}
 		if (recommendations.library.isNotEmpty()) {
 			item { SectionTitle(stringResource(R.string.for_you_in_library)) }
-			itemsIndexed(recommendations.library, key = { _, song -> song.id }) { index, song ->
-				ListItem(
-					modifier = Modifier.clickable {
-						player.playNow(recommendations.library, index)
-					},
-					headlineContent = { Text(song.title) },
-					supportingContent = { Text(song.artistName.orEmpty()) },
-					leadingContent = {
-						CoverArt(
-							modifier = Modifier.size(48.dp),
-							coverArtId = song.coverArtId
+			item {
+				LazyRow(
+					contentPadding = PaddingValues(horizontal = 16.dp),
+					horizontalArrangement = Arrangement.spacedBy(12.dp)
+				) {
+					itemsIndexed(recommendations.library, key = { _, song -> song.id }) { index, song ->
+						ArtGridItem(
+							modifier = Modifier
+								.width(140.dp)
+								.entrance(entrance, index),
+							onClick = { player.playNow(recommendations.library, index) },
+							coverArtId = song.coverArtId,
+							title = song.title,
+							subtitle = song.artistName,
+							id = song.id,
+							tab = "foryou"
 						)
 					}
-				)
+				}
 			}
 		}
-		if (recommendations.discover.isNotEmpty()) {
+		if (discover.isNotEmpty()) {
 			item { SectionTitle(stringResource(R.string.for_you_discover)) }
-			items(recommendations.discover) { track ->
+			itemsIndexed(discover) { index, track ->
 				val url = track.musicBrainzUrl
-				ListItem(
-					modifier = if (url != null) {
-						Modifier.clickable { linkManager.openLink(url) }
-					} else {
-						Modifier
+				SegmentedListItem(
+					modifier = Modifier
+						.padding(horizontal = 16.dp)
+						.entrance(entrance, index + 2),
+					onClick = { url?.let(linkManager::openLink) },
+					enabled = url != null,
+					shapes = SegmentedListItemDefaults.segmentedShapes(index, discover.size),
+					verticalAlignment = Alignment.CenterVertically,
+					leadingContent = { Monogram(Modifier.size(40.dp), track.artist) },
+					supportingContent = {
+						Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
 					},
-					headlineContent = { Text(track.title) },
-					supportingContent = { Text(track.artist) }
-				)
+					trailingContent = if (url != null) {
+						{ Icon(Icons.Outlined.ChevronForward, contentDescription = null) }
+					} else null
+				) {
+					Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				}
 			}
 		}
 	}
@@ -152,9 +177,9 @@ private fun Content(recommendations: Recommendations) {
 private fun SectionTitle(text: String) {
 	Text(
 		text = text,
-		style = MaterialTheme.typography.titleMedium,
+		style = MaterialTheme.typography.titleMediumEmphasized,
 		modifier = Modifier
-			.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+			.padding(start = 16.dp, top = 20.dp, bottom = 10.dp)
 			.semantics { heading() }
 	)
 }

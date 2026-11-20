@@ -149,7 +149,7 @@
 	<string name="for_you_discover">Discover</string>
 	<string name="for_you_not_linked">Link your ListenBrainz account to get recommendations.</string>
 	<string name="for_you_empty">ListenBrainz has no recommendations for you yet. They appear once it has enough listening history.</string>
-	<string name="for_you_from_radio">Based on artists you play most. Your personal ListenBrainz picks will replace these once ListenBrainz has made them.</string>
+	<string name="for_you_from_radio">Picked from the artists you play most, until ListenBrainz makes your own list.</string>
 	<string name="for_you_failed">Could not load recommendations. Check your connection.</string>
 	<string name="for_you_token_invalid">ListenBrainz no longer accepts your token. Link your account again in ListenBrainz settings.</string>
 	<string name="for_you_rate_limited">ListenBrainz is busy right now. Try again in a minute.</string>

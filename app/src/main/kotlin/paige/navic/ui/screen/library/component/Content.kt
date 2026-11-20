@@ -6,6 +6,9 @@
 
 package paige.navic.ui.screen.library.component
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import paige.navic.ui.util.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,10 +110,13 @@ fun LibraryScreenContent(
 	) {
 		item(span = { GridItemSpan(maxLineSpan) }) {
 			val backStack = LocalNavStack.current
+			val source = remember { MutableInteractionSource() }
 			FilledTonalButton(
 				modifier = Modifier
 					.fillMaxWidth()
-					.padding(horizontal = 16.dp),
+					.padding(horizontal = 16.dp)
+					.pressScale(source, .97f),
+				interactionSource = source,
 				onClick = dropUnlessResumed { backStack.add(Screen.ForYou) }
 			) {
 				Text(stringResource(R.string.title_for_you))

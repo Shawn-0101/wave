@@ -280,7 +280,8 @@ fun PlaylistListScreen(
 					item(span = { GridItemSpan(maxLineSpan) }) {
 						ContentUnavailable(
 							modifier = Modifier.padding(top = 96.dp),
-							label = stringResource(info_no_playlists_short)
+							label = stringResource(info_no_playlists_short),
+							hint = stringResource(R.string.hint_create_playlist)
 						)
 					}
 				}

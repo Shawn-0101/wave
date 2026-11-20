@@ -6,6 +6,12 @@
 
 package paige.navic.ui.screen.artist.component
 
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import paige.navic.ui.util.pressScale
+import paige.navic.ui.util.iconSwap
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +68,12 @@ fun ArtistActionButtons(
 		horizontalArrangement = Arrangement.spacedBy(12.dp),
 		verticalAlignment = Alignment.CenterVertically
 	) {
+		val shuffleSource = remember { MutableInteractionSource() }
+		val playSource = remember { MutableInteractionSource() }
+		val downloadSource = remember { MutableInteractionSource() }
 		OutlinedButton(
-			modifier = Modifier.size(width = 52.dp, height = 44.dp),
+			modifier = Modifier.size(width = 52.dp, height = 44.dp).pressScale(shuffleSource, .9f),
+			interactionSource = shuffleSource,
 			onClick = onPlayShuffled,
 			shape = CircleShape,
 			enabled = playEnabled,
@@ -79,13 +89,14 @@ fun ArtistActionButtons(
 		Box(
 			modifier = Modifier
 				.weight(1f)
-				.height(56.dp)
+				.height(44.dp)
+				.pressScale(playSource)
 				.clip(CircleShape)
 				.background(
 					if (playEnabled) MaterialTheme.colorScheme.primary
 					else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
 				)
-				.clickable(enabled = playEnabled) {
+				.clickable(interactionSource = playSource, indication = ripple(), enabled = playEnabled) {
 					onPlay()
 				}
 				.semantics { role = Role.Button },
@@ -113,7 +124,8 @@ fun ArtistActionButtons(
 		}
 
 		OutlinedButton(
-			modifier = Modifier.size(width = 52.dp, height = 44.dp),
+			modifier = Modifier.size(width = 52.dp, height = 44.dp).pressScale(downloadSource, .9f),
+			interactionSource = downloadSource,
 			onClick = {
 				when (downloadStatus) {
 					DownloadStatus.NOT_DOWNLOADED, DownloadStatus.FAILED -> onDownload()
@@ -131,47 +143,49 @@ fun ArtistActionButtons(
 			},
 			contentPadding = PaddingValues(0.dp)
 		) {
-			when (downloadStatus) {
-				DownloadStatus.DOWNLOADING -> {
-					Box(contentAlignment = Alignment.Center) {
-						CircularProgressIndicator(
-							modifier = Modifier.size(24.dp),
-							strokeWidth = 2.5.dp,
-							color = MaterialTheme.colorScheme.primary
-						)
+			AnimatedContent(downloadStatus, transitionSpec = { iconSwap() }, label = "download") { status ->
+				when (status) {
+					DownloadStatus.DOWNLOADING -> {
+						Box(contentAlignment = Alignment.Center) {
+							CircularProgressIndicator(
+								modifier = Modifier.size(24.dp),
+								strokeWidth = 2.5.dp,
+								color = MaterialTheme.colorScheme.primary
+							)
+							Icon(
+								imageVector = Icons.Outlined.Close,
+								contentDescription = stringResource(R.string.action_cancel_download),
+								modifier = Modifier.size(12.dp),
+								tint = MaterialTheme.colorScheme.primary
+							)
+						}
+					}
+	
+					DownloadStatus.DOWNLOADED -> {
 						Icon(
-							imageVector = Icons.Outlined.Close,
-							contentDescription = stringResource(R.string.action_cancel_download),
-							modifier = Modifier.size(12.dp),
+							imageVector = Icons.Outlined.Delete,
+							contentDescription = stringResource(R.string.action_delete_download),
+							modifier = Modifier.size(24.dp),
 							tint = MaterialTheme.colorScheme.primary
 						)
 					}
-				}
-
-				DownloadStatus.DOWNLOADED -> {
-					Icon(
-						imageVector = Icons.Outlined.Delete,
-						contentDescription = stringResource(R.string.action_delete_download),
-						modifier = Modifier.size(24.dp),
-						tint = MaterialTheme.colorScheme.primary
-					)
-				}
-
-				DownloadStatus.FAILED -> {
-					Icon(
-						imageVector = Icons.Outlined.DownloadOff,
-						contentDescription = stringResource(R.string.info_download_failed),
-						modifier = Modifier.size(24.dp),
-						tint = MaterialTheme.colorScheme.error
-					)
-				}
-
-				else -> {
-					Icon(
-						imageVector = Icons.Outlined.Download,
-						contentDescription = null,
-						modifier = Modifier.size(24.dp)
-					)
+	
+					DownloadStatus.FAILED -> {
+						Icon(
+							imageVector = Icons.Outlined.DownloadOff,
+							contentDescription = stringResource(R.string.info_download_failed),
+							modifier = Modifier.size(24.dp),
+							tint = MaterialTheme.colorScheme.error
+						)
+					}
+	
+					else -> {
+						Icon(
+							imageVector = Icons.Outlined.Download,
+							contentDescription = null,
+							modifier = Modifier.size(24.dp)
+						)
+					}
 				}
 			}
 		}

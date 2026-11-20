@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.search
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import paige.navic.ui.icons.outlined.Search
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -201,6 +203,14 @@ fun SearchScreen(
 					if (query.text.isNotBlank() && albums.isEmpty() && artists.isEmpty() && songs.isEmpty()) {
 						ContentUnavailable(
 							label = stringResource(R.string.info_no_search_results)
+						)
+					} else if (query.text.isBlank()) {
+						// Say what search covers instead of showing a blank page under the keyboard.
+						ContentUnavailable(
+							modifier = Modifier.fillMaxWidth().padding(contentPadding).padding(top = 64.dp),
+							label = stringResource(R.string.title_search_idle),
+							hint = stringResource(R.string.hint_search_idle),
+							icon = Icons.Outlined.Search
 						)
 					}
 

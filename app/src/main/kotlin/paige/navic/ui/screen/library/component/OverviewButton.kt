@@ -6,6 +6,9 @@
 
 package paige.navic.ui.screen.library.component
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import paige.navic.ui.util.pressScale
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +44,7 @@ fun LazyGridScope.libraryScreenOverviewButton(
 ) {
 	item(span = { GridItemSpan(1) }) {
 		val backStack = LocalNavStack.current
+		val source = remember { MutableInteractionSource() }
 		Button(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -48,7 +52,9 @@ fun LazyGridScope.libraryScreenOverviewButton(
 				.padding(
 					start = if (start) 16.dp else 0.dp,
 					end = if (!start) 16.dp else 0.dp,
-				),
+				)
+				.pressScale(source),
+			interactionSource = source,
 			contentPadding = PaddingValues(horizontal = 12.dp),
 			elevation = null,
 			shapes = ButtonDefaults.shapes(

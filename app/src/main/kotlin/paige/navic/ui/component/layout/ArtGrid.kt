@@ -6,6 +6,7 @@
 
 package paige.navic.ui.component.layout
 
+import paige.navic.ui.util.pressScale
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
@@ -116,6 +117,7 @@ fun ArtGridItem(
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
+				.pressScale(interactionSource)
 				.combinedClickable(
 					interactionSource = interactionSource,
 					indication = null,

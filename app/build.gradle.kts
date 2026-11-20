@@ -196,6 +196,7 @@ dependencies {
 	implementation(libs.androidx.activity.compose)
 	implementation(libs.androidx.lifecycle.viewmodel)
 	implementation(libs.androidx.lifecycle.runtime)
+	implementation(libs.androidx.lifecycle.process)
 	implementation(libs.androidx.datastore.preferences)
 	implementation(libs.androidx.animation.graphics)
 	implementation(libs.androidx.sqlite.bundled)

@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.manager.runtime.PreferenceManager
@@ -14,7 +13,6 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 
 class ScrobbleExoListener(
     private val player: Player,
@@ -28,6 +26,7 @@ class ScrobbleExoListener(
 	private var hasSentNowPlaying = false
 	private var progressJob: Job? = null
 	private var accumulatedPlayTime: Long = 0
+	private var playingSince: Long? = null
 	private val scope = CoroutineScope(Dispatchers.IO)
 
 	init {
@@ -69,11 +68,11 @@ class ScrobbleExoListener(
 	}
 
 	fun hasTransitioned(mediaItem: MediaItem?) {
+		stopProgressTracker()
 		currentMediaId = mediaItem?.mediaId
 		hasScrobbledCurrent = false
 		hasSentNowPlaying = false
 		accumulatedPlayTime = 0
-		progressJob?.cancel()
 		if (player.isPlaying) {
 			startProgressTracker()
 			scrobbleNowPlaying(mediaItem?.mediaId)
@@ -84,35 +83,39 @@ class ScrobbleExoListener(
 	override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
 		hasTransitioned(mediaItem)
 
+	private fun now() = Clock.System.now().toEpochMilliseconds()
+
+	/** Listening time so far for this song, counting the stretch playing right now. */
+	private fun playedMs() = accumulatedPlayTime + (playingSince?.let { now() - it } ?: 0)
+
 	private fun startProgressTracker() {
-		progressJob?.cancel()
+		stopProgressTracker()
+		playingSince = now()
 		progressJob = scope.launch(Dispatchers.Main) {
-			var lastTickTime = Clock.System.now().toEpochMilliseconds()
-
-			while (isActive) {
-				val now = Clock.System.now().toEpochMilliseconds()
-				val timePassed = now - lastTickTime
-				lastTickTime = now
-
-				accumulatedPlayTime += timePassed
-
+			// Sleep straight to the scrobble point instead of waking every 2 s to check.
+			while (!hasScrobbledCurrent) {
+				val wait = msUntilScrobble(
+					player.duration,
+					playedMs(),
+					preferenceManager.scrobblePercentage,
+					preferenceManager.minDurationToScrobble
+				) ?: break
+				delay(wait.coerceAtLeast(250))
 				checkProgress()
-                delay(2.seconds)
 			}
 		}
 	}
 
+	/** Banks the time played so far; callbacks and the tracker all run on the main thread. */
+	private fun stopProgressTracker() {
+		accumulatedPlayTime = playedMs()
+		playingSince = null
+		progressJob?.cancel()
+	}
+
 	private fun checkProgress() {
 		if (hasScrobbledCurrent) return
-
-		val duration = player.duration
-		if (duration <= 0) return
-
-		val percent = accumulatedPlayTime.toFloat() / duration.toFloat()
-		val playedEnoughPercent = percent >= preferenceManager.scrobblePercentage
-		val isValidSong = duration >= preferenceManager.minDurationToScrobble * 1000
-
-		if (isValidSong && playedEnoughPercent) {
+		if (msUntilScrobble(player.duration, playedMs(), preferenceManager.scrobblePercentage, preferenceManager.minDurationToScrobble) == 0L) {
 			scrobbleSubmission(currentMediaId)
 			hasScrobbledCurrent = true
 		}
@@ -142,13 +145,23 @@ class ScrobbleExoListener(
 				hasSentNowPlaying = true
 			}
 		} else {
-			progressJob?.cancel()
+			stopProgressTracker()
 		}
 	}
 
 	fun release() {
 		player.removeListener(this)
-		// Only the ticking loop; scrobbles already in flight still finish (or get queued offline).
+		// Only the tracker; scrobbles already in flight still finish (or get queued offline).
 		progressJob?.cancel()
 	}
+}
+
+/**
+ * How long until a song has been listened to enough to scrobble: 0 when it has, null when it never
+ * will (too short), and a short re-check while the duration is still unknown.
+ */
+internal fun msUntilScrobble(durationMs: Long, playedMs: Long, percent: Float, minSeconds: Float): Long? = when {
+	durationMs <= 0 -> 2_000
+	durationMs < minSeconds * 1000 -> null
+	else -> ((durationMs * percent).toLong() - playedMs).coerceAtLeast(0)
 }

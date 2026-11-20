@@ -33,14 +33,18 @@ fun Waveform(
 	modifier: Modifier = Modifier,
 	isPlaying: Boolean
 ) {
-	val transition = rememberInfiniteTransition()
+	val limit by animateFloatAsState(
+		if (isPlaying) 1f else .2f
+	)
+	// Paused bars sit flat at .2; stop the endless animation once they get there instead of redrawing every frame.
+	val transition = if (isPlaying || limit > .2f) rememberInfiniteTransition() else null
 	Row(
 		modifier = modifier.height(18.dp),
 		horizontalArrangement = Arrangement.spacedBy(2.dp),
 		verticalAlignment = Alignment.CenterVertically
 	) {
 		repeat(5) { index ->
-			val fraction by transition.animateFloat(
+			val fraction = transition?.animateFloat(
 				initialValue = 0.2f,
 				targetValue = 1f,
 				animationSpec = infiniteRepeatable(
@@ -50,10 +54,7 @@ fun Waveform(
 					),
 					repeatMode = RepeatMode.Reverse
 				)
-			)
-			val limit by animateFloatAsState(
-				if (isPlaying) 1f else .2f
-			)
+			)?.value ?: .2f
 			Box(
 				modifier = Modifier
 					.width(3.dp)

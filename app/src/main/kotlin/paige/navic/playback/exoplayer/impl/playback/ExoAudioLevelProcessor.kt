@@ -11,6 +11,8 @@ import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.cos
@@ -244,6 +246,7 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 	private var follower: LevelFollower? = null
 	private var spectrum: Spectrum? = null
 	private var mono = FloatArray(0)
+	private var measuring = false
 
 	override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
 		// Other encodings are rare here; skipping them keeps playback safe.
@@ -259,7 +262,13 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 	override fun queueInput(inputBuffer: ByteBuffer) {
 		val remaining = inputBuffer.remaining()
 		if (remaining == 0) return
-		measure(inputBuffer.duplicate().order(ByteOrder.nativeOrder()))
+		// Levels, spectrum and the scratch tape only feed on-screen visuals; skip that work while the app is hidden.
+		val visible = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+		if (visible) {
+			if (!measuring) onFlush() // start fresh rather than splice across the gap
+			measure(inputBuffer.duplicate().order(ByteOrder.nativeOrder()))
+		}
+		measuring = visible
 		replaceOutputBuffer(remaining).put(inputBuffer).flip()
 	}
 

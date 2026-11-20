@@ -21,6 +21,8 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.SettableFuture
 import androidx.media3.session.SessionCommand
@@ -101,6 +103,7 @@ class MediaPlayer(
 	private var userStartedPlayback = false
 
 	private var autoFillJob: Job? = null
+	private var progressJob: Job? = null
 
 	private val _songChanges = MutableSharedFlow<SongChange>(extraBufferCapacity = 16)
 
@@ -682,16 +685,16 @@ class MediaPlayer(
 			?: 0L
 	}
 
-	private fun startProgressLoop() = this@MediaPlayer.launch {
-		while (controller?.isPlaying == true) {
-			val player = controller ?: break
-			val duration = player.effectiveDurationMs()
-			if (duration > 0) {
-				val progress =
-					(player.currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-				_uiState.update { it.copy(progress = progress) }
+	private fun startProgressLoop() {
+		progressJob?.cancel()
+		progressJob = scope.launch(Dispatchers.Main) {
+			val app = ProcessLifecycleOwner.get().lifecycle
+			while (controller?.isPlaying == true) {
+				// Only the app's own screens show this; with them all hidden, don't wake the CPU 5 times a second.
+				app.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+				updateProgress()
+				delay(200.milliseconds)
 			}
-			delay(200.milliseconds)
 		}
 	}
 

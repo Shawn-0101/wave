@@ -120,8 +120,9 @@ class SyncManager(
 		Logger.i("SyncManager", "Scheduling periodic sync.")
 
 		val request =
-			PeriodicWorkRequestBuilder<LibrarySyncWorker>(15, TimeUnit.MINUTES)
-				.setConstraints(networkConstraints())
+			// Hourly and never on a low battery: library changes rarely, and pull-to-refresh syncs at once.
+			PeriodicWorkRequestBuilder<LibrarySyncWorker>(1, TimeUnit.HOURS)
+				.setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
 				.setInputData(
 					workDataOf(
 						WorkKeys.FORCE to false,
@@ -138,7 +139,8 @@ class SyncManager(
 
 		workManager.enqueueUniquePeriodicWork(
 			WorkNames.LIBRARY_SYNC_PERIODIC,
-			ExistingPeriodicWorkPolicy.KEEP,
+			// UPDATE so installs that already scheduled the old 15-minute sync pick up the new interval.
+			ExistingPeriodicWorkPolicy.UPDATE,
 			request
 		)
 	}

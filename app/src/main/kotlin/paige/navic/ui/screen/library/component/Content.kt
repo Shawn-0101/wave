@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.library.component
 
+import paige.navic.ui.util.rememberEntrance
+import paige.navic.ui.util.entrance
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import paige.navic.ui.util.pressScale
@@ -100,6 +102,7 @@ fun LibraryScreenContent(
 	// stats
 	statsState: StatisticsState
 ) {
+	val entrance = rememberEntrance()
 	LazyVerticalGrid(
 		modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
 		columns = GridCells.Fixed(2),
@@ -115,6 +118,7 @@ fun LibraryScreenContent(
 				modifier = Modifier
 					.fillMaxWidth()
 					.padding(horizontal = 16.dp)
+					.entrance(entrance, 0)
 					.pressScale(source, .97f),
 				interactionSource = source,
 				onClick = dropUnlessResumed { backStack.add(Screen.ForYou) }
@@ -127,25 +131,33 @@ fun LibraryScreenContent(
 			icon = Icons.Outlined.LibraryAdd,
 			label = R.string.option_sort_newest,
 			destination = Screen.AlbumList(true, DomainAlbumListType.Newest),
-			start = true
+			start = true,
+			entrance = entrance,
+			index = 1
 		)
 		libraryScreenOverviewButton(
 			icon = Icons.Outlined.Shuffle,
 			label = R.string.option_sort_random,
 			destination = Screen.AlbumList(true, DomainAlbumListType.Random),
-			start = false
+			start = false,
+			entrance = entrance,
+			index = 2
 		)
 		libraryScreenOverviewButton(
 			icon = Icons.Outlined.Star,
 			label = R.string.option_sort_starred,
 			destination = Screen.Starred(),
-			start = true
+			start = true,
+			entrance = entrance,
+			index = 3
 		)
 		libraryScreenOverviewButton(
 			icon = Icons.Outlined.History,
 			label = R.string.option_sort_frequent,
 			destination = Screen.AlbumList(true, DomainAlbumListType.Frequent),
-			start = false
+			start = false,
+			entrance = entrance,
+			index = 4
 		)
 
 		horizontalSection(

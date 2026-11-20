@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.library.component
 
+import paige.navic.ui.util.entrance
+import paige.navic.ui.util.Entrance
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import paige.navic.ui.util.pressScale
@@ -40,7 +42,9 @@ fun LazyGridScope.libraryScreenOverviewButton(
 	icon: ImageVector,
 	label: Int,
 	destination: NavKey,
-	start: Boolean
+	start: Boolean,
+	entrance: Entrance,
+	index: Int
 ) {
 	item(span = { GridItemSpan(1) }) {
 		val backStack = LocalNavStack.current
@@ -53,6 +57,7 @@ fun LazyGridScope.libraryScreenOverviewButton(
 					start = if (start) 16.dp else 0.dp,
 					end = if (!start) 16.dp else 0.dp,
 				)
+				.entrance(entrance, index)
 				.pressScale(source),
 			interactionSource = source,
 			contentPadding = PaddingValues(horizontal = 12.dp),

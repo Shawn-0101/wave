@@ -6,6 +6,12 @@
 
 package paige.navic.ui.component.layout
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -210,10 +216,11 @@ fun MiniPlayer(
 			verticalAlignment = Alignment.CenterVertically
 		) {
 			Box(contentAlignment = Alignment.Center) {
+				val coverInset by animateDpAsState(if (playerState.isLoading) 8.dp else 0.dp, label = "coverInset")
 				CoverArt(
 					modifier = Modifier
 						.size(coverArtSize)
-						.padding(if (playerState.isLoading) 8.dp else 0.dp),
+						.padding(coverInset),
 					coverArtId = song?.coverArtId,
 					shape = coverArtShape
 				)
@@ -239,26 +246,38 @@ fun MiniPlayer(
 				}
 			}
 
-			Column(modifier = Modifier.weight(1f)) {
-				song?.title?.let { title ->
+			// The next song's name rises into place as the old one fades, hinting at the skip direction.
+			AnimatedContent(
+				targetState = song,
+				contentKey = { it?.id },
+				transitionSpec = {
+					(fadeIn(tween(220, delayMillis = 60)) + slideInVertically(tween(260)) { it / 3 })
+						.togetherWith(fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 3 })
+				},
+				modifier = Modifier.weight(1f),
+				label = "miniTitle"
+			) { song ->
+				Column {
+					song?.title?.let { title ->
+						MarqueeText(
+							text = title,
+							style = MaterialTheme.typography.bodyMedium
+						)
+					}
+					val notPlayingString = stringResource(R.string.info_not_playing)
 					MarqueeText(
-						text = title,
-						style = MaterialTheme.typography.bodyMedium
+						text = buildAnnotatedString {
+							if (song != null) {
+								appendArtists(song.artists)
+							} else {
+								append(notPlayingString)
+							}
+						},
+						style = MaterialTheme.typography.bodyMedium.copy(
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
 					)
 				}
-				val notPlayingString = stringResource(R.string.info_not_playing)
-				MarqueeText(
-					text = buildAnnotatedString {
-						if (song != null) {
-							appendArtists(song.artists)
-						} else {
-							append(notPlayingString)
-						}
-					},
-					style = MaterialTheme.typography.bodyMedium.copy(
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				)
 			}
 
 			Row(

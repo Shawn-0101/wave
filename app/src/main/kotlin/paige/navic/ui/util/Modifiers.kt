@@ -6,6 +6,12 @@
 
 package paige.navic.ui.util
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import android.os.SystemClock
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -90,3 +96,31 @@ fun iconSwap() = ContentTransform(
 	initialContentExit = fadeOut(tween(90)) + scaleOut(tween(90), targetScale = .5f),
 	sizeTransform = SizeTransform(clip = false)
 )
+
+/** Remembers when a screen first appeared, so only its opening rows animate in (see [entrance]). */
+class Entrance internal constructor(val startedAt: Long)
+
+@Composable
+fun rememberEntrance() = remember { Entrance(SystemClock.uptimeMillis()) }
+
+/**
+ * Rows on screen when a page opens rise and fade in one after another; rows that arrive later by
+ * scrolling just appear, so scrolling stays calm.
+ */
+@Composable
+fun Modifier.entrance(entrance: Entrance, index: Int): Modifier {
+	val progress = remember {
+		val animate = index < 12 && SystemClock.uptimeMillis() - entrance.startedAt < 500
+		Animatable(if (animate) 0f else 1f)
+	}
+	LaunchedEffect(progress) {
+		if (progress.value < 1f) {
+			delay(index * 30L)
+			progress.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow))
+		}
+	}
+	return graphicsLayer {
+		alpha = progress.value
+		translationY = (1f - progress.value) * 12.dp.toPx()
+	}
+}

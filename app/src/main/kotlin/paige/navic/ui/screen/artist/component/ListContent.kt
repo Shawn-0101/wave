@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.artist.component
 
+import paige.navic.ui.util.rememberEntrance
+import paige.navic.ui.util.entrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +65,7 @@ fun ArtistListScreenContent(
 ) {
 	val totalArtistCount = artists?.itemCount ?: 0
 
+	val entrance = rememberEntrance()
 	val headerIndices = remember(letterCounts) {
 		var gridPosition = 1
 		val list = mutableListOf<Pair<String, Int>>()
@@ -172,7 +175,7 @@ fun ArtistListScreenContent(
 
 						if (selectedViewMode == ListViewMode.Grid) {
 							ArtistListScreenGridItem(
-								modifier = Modifier.animateItem(),
+								modifier = Modifier.animateItem().entrance(entrance, index),
 								tab = "artists",
 								artist = artist,
 								selected = artist == selectedArtist,
@@ -186,7 +189,7 @@ fun ArtistListScreenContent(
 							)
 						} else {
 							ArtistListScreenListItem(
-								modifier = Modifier.animateItem(),
+								modifier = Modifier.animateItem().entrance(entrance, index),
 								artist = artist,
 								selected = artist == selectedArtist,
 								selectedArtistAlbums = selectedArtistAlbums,

@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.collection
 
+import paige.navic.ui.util.rememberEntrance
+import paige.navic.ui.util.entrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -125,6 +127,7 @@ fun CollectionDetailScreen(
 	val downloadManager = koinInject<DownloadManager>()
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(emptyList())
 	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
+	val entrance = rememberEntrance()
 	val backStack = LocalNavStack.current
 
 	// the album or playlist was removed (here, elsewhere, or by sync): leave instead of a blank page
@@ -271,7 +274,9 @@ fun CollectionDetailScreen(
 								itemsIndexed(group.value) { index, song ->
 									val download = downloadsMap[song.id]
 									Box(
-										modifier = Modifier.height(intrinsicSize = IntrinsicSize.Max)
+										modifier = Modifier
+											.height(intrinsicSize = IntrinsicSize.Max)
+											.entrance(entrance, index)
 									) {
 										CollectionDetailScreenSongRow(
 											song = song,
@@ -329,7 +334,7 @@ fun CollectionDetailScreen(
 						) { index ->
 							val song = pagedPlaylistSongs[index] ?: return@items
 							val download = downloadsMap[song.id]
-							Box {
+							Box(Modifier.entrance(entrance, index)) {
 								CollectionDetailScreenSongRow(
 									song = song,
 									index = index,

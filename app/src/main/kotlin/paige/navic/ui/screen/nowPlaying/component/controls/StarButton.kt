@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.nowPlaying.component.controls
 
+import androidx.compose.animation.AnimatedContent
+import paige.navic.ui.util.iconSwap
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,10 +40,12 @@ fun NowPlayingStarButton(
 		modifier = Modifier.size(32.dp),
 		enabled = playerState.currentSong != null
 	) {
-		Icon(
-			if (songIsStarred) Icons.Filled.Star else Icons.Outlined.Star,
-			// Say what a tap does, so TalkBack users can tell a starred song apart.
-			contentDescription = stringResource(if (songIsStarred) R.string.action_remove_star else R.string.action_star)
-		)
+		AnimatedContent(songIsStarred, transitionSpec = { iconSwap() }, label = "star") { starred ->
+			Icon(
+				if (starred) Icons.Filled.Star else Icons.Outlined.Star,
+				// Say what a tap does, so TalkBack users can tell a starred song apart.
+				contentDescription = stringResource(if (starred) R.string.action_remove_star else R.string.action_star)
+			)
+		}
 	}
 }

@@ -55,7 +55,8 @@ data class RecommendedTrack(
 	val title: String,
 	val artist: String,
 	val album: String?,
-	val recordingMbid: String?
+	val recordingMbid: String?,
+	val coverUrl: String? = null
 ) {
 	val musicBrainzUrl: String?
 		get() = recordingMbid?.let { "https://musicbrainz.org/recording/$it" }
@@ -129,6 +130,15 @@ internal fun parsePlaylistTracks(body: String): List<RecommendedTrack> =
 				recordingMbid = identifier?.let { MBID_REGEX.find(it)?.value }
 			)
 		}
+
+/** Cover image URL per recording MBID from a `metadata/recording?inc=release` response. */
+internal fun parseCoverUrls(body: String): Map<String, String> =
+	Json.parseToJsonElement(body).jsonObject.mapNotNull { (mbid, data) ->
+		val release = (data as? JsonObject)?.get("release")
+		val caaId = release.string("caa_id") ?: return@mapNotNull null
+		val releaseMbid = release.string("caa_release_mbid") ?: return@mapNotNull null
+		mbid to "https://coverartarchive.org/release/$releaseMbid/$caaId-250.jpg"
+	}.toMap()
 
 /** Tracks from an LB Radio response, which wraps a JSPF playlist in its payload. */
 internal fun parseRadioTracks(body: String): List<RecommendedTrack> {
@@ -305,6 +315,7 @@ class ListenBrainzRepository(
 		val tracks = (if (fromRadio) radioTracks() else personal)
 			.distinctBy { titleKey(it.title) + artistKey(it.artist) }
 			.take(MAX_TRACKS)
+			.withCovers()
 
 		val matches = mutableListOf<Pair<RecommendedTrack, DomainSong?>>()
 		fun result() = Recommendations(
@@ -322,6 +333,15 @@ class ListenBrainzRepository(
 			cached = System.currentTimeMillis() to it
 			cachedUser = account
 		}
+	}
+
+	/** One batched lookup; covers are decoration, so a failure just leaves the badges. */
+	private suspend fun List<RecommendedTrack>.withCovers(): List<RecommendedTrack> {
+		val mbids = mapNotNull { it.recordingMbid }.distinct().ifEmpty { return this }
+		val covers = attempt {
+			parseCoverUrls(listenBrainzGet("$API_URL/metadata/recording/?recording_mbids=${mbids.joinToString(",")}&inc=release"))
+		}.getOrElse { return this }
+		return map { it.copy(coverUrl = it.recordingMbid?.let(covers::get)) }
 	}
 
 	/** LB Radio for the artists played most on the server, or random ones if nothing is played yet. */

@@ -28,6 +28,18 @@ class ListenBrainzParsingTest {
 	}
 
 	@Test
+	fun buildsCoverUrlsAndSkipsReleasesWithoutArt() {
+		val body = """{
+			"$recording":{"release":{"caa_id":2154780838,"caa_release_mbid":"$first"}},
+			"$newer":{"release":{"caa_id":null,"caa_release_mbid":null}}
+		}"""
+		assertEquals(
+			mapOf(recording to "https://coverartarchive.org/release/$first/2154780838-250.jpg"),
+			parseCoverUrls(body)
+		)
+	}
+
+	@Test
 	fun emptyResponseHasNoPlaylists() {
 		assertEquals(emptyList(), parseRecommendationPlaylistIds("""{"playlists":[]}"""))
 	}

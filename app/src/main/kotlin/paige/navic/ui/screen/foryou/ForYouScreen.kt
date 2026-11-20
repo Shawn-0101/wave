@@ -33,6 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -109,6 +113,7 @@ fun ForYouScreen() {
 private fun Content(recommendations: Recommendations) {
 	val player = koinInject<MediaPlayer>()
 	val linkManager = koinInject<LinkManager>()
+	val imageLoader = koinInject<ImageLoader>()
 	val entrance = rememberEntrance()
 	val discover = recommendations.discover
 
@@ -158,7 +163,23 @@ private fun Content(recommendations: Recommendations) {
 					enabled = url != null,
 					shapes = SegmentedListItemDefaults.segmentedShapes(index, discover.size),
 					verticalAlignment = Alignment.CenterVertically,
-					leadingContent = { Monogram(Modifier.size(40.dp), track.artist) },
+					leadingContent = {
+						// The badge stays visible when a track has no cover or it fails to load.
+						Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+							Monogram(Modifier.size(40.dp), track.artist)
+							track.coverUrl?.let { cover ->
+								AsyncImage(
+									model = cover,
+									imageLoader = imageLoader,
+									contentDescription = null,
+									contentScale = ContentScale.Crop,
+									modifier = Modifier
+										.matchParentSize()
+										.clip(MaterialTheme.shapes.small)
+								)
+							}
+						}
+					},
 					supportingContent = {
 						Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
 					},

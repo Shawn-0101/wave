@@ -6,7 +6,19 @@
 
 package paige.navic.ui.util
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -53,3 +65,28 @@ fun Modifier.shimmerLoading(
 		)
 	}
 }
+
+/**
+ * Shrinks a little while pressed and settles back with a critically damped spring, so a tap feels
+ * physical. Pass the same [interactionSource] the clickable uses. Follows the system animation scale.
+ */
+@Composable
+fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = .96f): Modifier {
+	val pressed by interactionSource.collectIsPressedAsState()
+	val scale by animateFloatAsState(
+		targetValue = if (pressed) pressedScale else 1f,
+		animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
+		label = "pressScale"
+	)
+	return graphicsLayer {
+		scaleX = scale
+		scaleY = scale
+	}
+}
+
+/** Old icon shrinks out as the new one springs in: for a button whose icon changes state (play/pause, download, star). */
+fun iconSwap() = ContentTransform(
+	targetContentEnter = fadeIn(tween(120)) + scaleIn(spring(dampingRatio = .7f, stiffness = Spring.StiffnessMedium), initialScale = .5f),
+	initialContentExit = fadeOut(tween(90)) + scaleOut(tween(90), targetScale = .5f),
+	sizeTransform = SizeTransform(clip = false)
+)

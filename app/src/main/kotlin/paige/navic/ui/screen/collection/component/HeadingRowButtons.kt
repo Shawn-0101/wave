@@ -6,6 +6,11 @@
 
 package paige.navic.ui.screen.collection.component
 
+import paige.navic.ui.util.pressScale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import paige.navic.ui.util.iconSwap
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -73,9 +78,13 @@ fun CollectionDetailScreenHeadingRowButtons(
 		)
 	) {
 		val buttonShape = CircleShape
+		val shuffleSource = remember { MutableInteractionSource() }
+		val playSource = remember { MutableInteractionSource() }
+		val downloadSource = remember { MutableInteractionSource() }
 		val buttonHeight = 44.dp
 		OutlinedButton(
-			modifier = Modifier.size(width = 52.dp, height = buttonHeight),
+			modifier = Modifier.size(width = 52.dp, height = buttonHeight).pressScale(shuffleSource, .9f),
+			interactionSource = shuffleSource,
 			onClick = {
 				player.shufflePlay(collection)
 			},
@@ -92,7 +101,9 @@ fun CollectionDetailScreenHeadingRowButtons(
 		Button(
 			modifier = Modifier
 				.weight(1f)
-				.height(buttonHeight),
+				.height(buttonHeight)
+				.pressScale(playSource),
+			interactionSource = playSource,
 			onClick = {
 				player.playNow(collection)
 			},
@@ -118,7 +129,8 @@ fun CollectionDetailScreenHeadingRowButtons(
 			)
 		}
 		OutlinedButton(
-			modifier = Modifier.size(width = 52.dp, height = buttonHeight),
+			modifier = Modifier.size(width = 52.dp, height = buttonHeight).pressScale(downloadSource, .9f),
+			interactionSource = downloadSource,
 			onClick = {
 				scope.launch {
 					when (downloadStatus) {
@@ -145,47 +157,49 @@ fun CollectionDetailScreenHeadingRowButtons(
 				(downloadStatus == DownloadStatus.DOWNLOADED || downloadStatus == DownloadStatus.DOWNLOADING),
 			contentPadding = PaddingValues(0.dp)
 		) {
-			when (downloadStatus) {
-				DownloadStatus.DOWNLOADING -> {
-					Box(contentAlignment = Alignment.Center) {
-						CircularProgressIndicator(
-							modifier = Modifier.size(24.dp),
-							strokeWidth = 2.dp,
-							color = MaterialTheme.colorScheme.primary
-						)
+			AnimatedContent(downloadStatus, transitionSpec = { iconSwap() }, label = "download") { status ->
+				when (status) {
+					DownloadStatus.DOWNLOADING -> {
+						Box(contentAlignment = Alignment.Center) {
+							CircularProgressIndicator(
+								modifier = Modifier.size(24.dp),
+								strokeWidth = 2.dp,
+								color = MaterialTheme.colorScheme.primary
+							)
+							Icon(
+								imageVector = Icons.Outlined.Close,
+								contentDescription = "Cancel",
+								modifier = Modifier.size(12.dp),
+								tint = MaterialTheme.colorScheme.primary
+							)
+						}
+					}
+	
+					DownloadStatus.DOWNLOADED -> {
 						Icon(
-							imageVector = Icons.Outlined.Close,
-							contentDescription = "Cancel",
-							modifier = Modifier.size(12.dp),
+							imageVector = Icons.Outlined.Delete,
+							contentDescription = stringResource(R.string.action_delete_download),
+							modifier = Modifier.size(24.dp),
 							tint = MaterialTheme.colorScheme.primary
 						)
 					}
-				}
-
-				DownloadStatus.DOWNLOADED -> {
-					Icon(
-						imageVector = Icons.Outlined.Delete,
-						contentDescription = stringResource(R.string.action_delete_download),
-						modifier = Modifier.size(24.dp),
-						tint = MaterialTheme.colorScheme.primary
-					)
-				}
-
-				DownloadStatus.FAILED -> {
-					Icon(
-						imageVector = Icons.Outlined.DownloadOff,
-						contentDescription = stringResource(R.string.info_download_failed),
-						modifier = Modifier.size(24.dp),
-						tint = MaterialTheme.colorScheme.error
-					)
-				}
-
-				else -> {
-					Icon(
-						imageVector = Icons.Outlined.Download,
-						contentDescription = null,
-						modifier = Modifier.size(24.dp)
-					)
+	
+					DownloadStatus.FAILED -> {
+						Icon(
+							imageVector = Icons.Outlined.DownloadOff,
+							contentDescription = stringResource(R.string.info_download_failed),
+							modifier = Modifier.size(24.dp),
+							tint = MaterialTheme.colorScheme.error
+						)
+					}
+	
+					else -> {
+						Icon(
+							imageVector = Icons.Outlined.Download,
+							contentDescription = null,
+							modifier = Modifier.size(24.dp)
+						)
+					}
 				}
 			}
 		}

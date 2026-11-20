@@ -30,6 +30,8 @@ import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
+import paige.navic.domain.manager.session.DownloadManager
+import androidx.core.net.toUri
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
 
 @OptIn(UnstableApi::class)
@@ -46,6 +48,16 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 	private val sessionManager: SessionManager by inject()
 	private val preferenceManager: PreferenceManager by inject()
 	private val equalizerManager: EqualizerManager by inject()
+	private val downloadManager: DownloadManager by inject()
+
+	// The service lives whenever music plays, even with the app closed, so it is what tells the widgets.
+	private val widgetUpdater = object : Player.Listener {
+		override fun onEvents(player: Player, events: Player.Events) {
+			if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED)) {
+				broadcastNowPlaying(player)
+			}
+		}
+	}
 
 	private lateinit var exoEqualizerManager: ExoEqualizerManager
 
@@ -83,6 +95,7 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 			)
 
 			player.addListener(exoEqualizerManager)
+			player.addListener(widgetUpdater)
 
 			exoEqualizerManager.apply {
 				applyEqualizerMode(equalizerManager.config.value.mode)
@@ -91,6 +104,22 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 				}
 			}
 		}
+	}
+
+	private fun broadcastNowPlaying(player: Player) {
+		val metadata = player.mediaMetadata
+		// The item's artwork is a navic:// link the widget can't load; its last segment is the cover id.
+		val coverId = metadata.artworkUri?.lastPathSegment
+		val intent = Intent("$packageName.NOW_PLAYING_UPDATED").apply {
+			setPackage(packageName)
+			putExtra("isPlaying", player.isPlaying)
+			putExtra("title", metadata.title?.toString() ?: "Unknown song")
+			putExtra("artist", metadata.artist?.toString() ?: "Unknown artist")
+			putExtra("artUrl", coverId?.let { id ->
+				downloadManager.getCoverArtFile(id)?.toUri()?.toString() ?: sessionManager.getCoverArtUrl(id)
+			})
+		}
+		sendBroadcast(intent)
 	}
 
 	override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession {
@@ -102,6 +131,7 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 	}
 
 	override fun onDestroy() {
+		stateHolder.playerInstance.removeListener(widgetUpdater)
 		exoEqualizerManager.releaseEqualizer()
 		scrobbleListener.release()
 		serviceScope.cancel()

@@ -367,8 +367,6 @@ class MediaPlayer(
 					)?.let { _songChanges.tryEmit(it) }
 					skipUnavailableSong()
 					checkAndAutoFillQueue()
-					// Gapless and cached tracks roll over without a play/pause change; tell the widget too.
-					broadcastNowPlaying(isPlaying)
 				}
 
 				override fun onPlayerError(error: PlaybackException) {
@@ -383,7 +381,6 @@ class MediaPlayer(
 					if (isPlaying) {
 						startProgressLoop()
 					}
-					broadcastNowPlaying(isPlaying)
 					updatePlaybackState()
 				}
 
@@ -490,28 +487,6 @@ class MediaPlayer(
 	}
 
 	/** Tells the home-screen widgets what is playing. */
-	private fun broadcastNowPlaying(isPlaying: Boolean) {
-		val currentSong = _uiState.value.currentSong
-		val displayArtist = currentSong?.artists?.joinToString { it.name }
-			?.ifBlank { currentSong.artistName }
-
-		val intent = Intent("${application.packageName}.NOW_PLAYING_UPDATED").apply {
-			setPackage(application.packageName)
-			putExtra("isPlaying", isPlaying)
-			putExtra("title", currentSong?.title ?: "Unknown song")
-			putExtra("artist", displayArtist ?: "Unknown artist")
-			putExtra(
-				"artUrl",
-				currentSong?.coverArtId?.let { id ->
-					downloadManager.getCoverArtFile(id)
-						?.toUri()
-						?.toString()
-						?: sessionManager.getCoverArtUrl(id)
-				})
-		}
-		application.sendBroadcast(intent)
-	}
-
 	/**
 	 * strategically skip around in the queue until the
 	 * current song is available while avoiding infinite

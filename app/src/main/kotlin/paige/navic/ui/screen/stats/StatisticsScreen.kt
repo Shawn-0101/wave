@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.stats
 
+import paige.navic.ui.util.countUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -160,7 +161,7 @@ fun StatisticsScreen(
 							color = color,
 							contentColor = contentColor,
 							label = stringResource(R.string.info_total_plays),
-							value = state.totalPlays.toString(),
+							value = countUp(state.totalPlays).toString(),
 							icon = {
 								Surface(
 									color = contentColor,
@@ -186,7 +187,7 @@ fun StatisticsScreen(
 							contentColor = contentColor,
 							label = stringResource(R.string.info_starred_songs)
 								.toLowerCase(LocalLocale.current),
-							value = starredSongs.count().toString(),
+							value = countUp(starredSongs.count()).toString(),
 							icon = {
 								Surface(
 									color = contentColor,

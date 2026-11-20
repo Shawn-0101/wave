@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.playlist
 
+import paige.navic.ui.util.rememberEntrance
+import paige.navic.ui.util.entrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
@@ -85,6 +87,7 @@ import paige.navic.ui.viewmodel.RootViewModel
 fun PlaylistListScreen(
 	nested: Boolean = false
 ) {
+	val entrance = rememberEntrance()
 	val preferenceManager = koinInject<PreferenceManager>()
 	val selectedViewMode = preferenceManager.playlistListViewMode
 
@@ -215,7 +218,7 @@ fun PlaylistListScreen(
 
 						if (selectedViewMode == ListViewMode.Grid) {
 							PlaylistListScreenGridItem(
-								modifier = Modifier.animateItem(),
+								modifier = Modifier.animateItem().entrance(entrance, index),
 								tab = "playlists",
 								playlist = playlist,
 								selected = playlist == state.data?.selected,
@@ -245,7 +248,7 @@ fun PlaylistListScreen(
 							)
 						} else {
 							PlaylistListScreenListItem(
-								modifier = Modifier.animateItem(),
+								modifier = Modifier.animateItem().entrance(entrance, index),
 								playlist = playlist,
 								selected = playlist == state.data?.selected,
 								onSelect = {

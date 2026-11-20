@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.album
 
+import paige.navic.ui.util.rememberEntrance
+import paige.navic.ui.util.entrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +74,7 @@ fun AlbumListScreen(
 	nested: Boolean = false,
 	listType: DomainAlbumListType? = null
 ) {
+	val entrance = rememberEntrance()
 	val preferenceManager = koinInject<PreferenceManager>()
 	val selectedViewMode = preferenceManager.albumListViewMode
 
@@ -209,7 +212,7 @@ fun AlbumListScreen(
 
 									if (selectedViewMode == ListViewMode.Grid) {
 										AlbumListScreenGridItem(
-											modifier = Modifier.animateItem(),
+											modifier = Modifier.animateItem().entrance(entrance, albumIndex),
 											tab = "albums",
 											album = album,
 											selected = album == selectedAlbum,
@@ -243,7 +246,7 @@ fun AlbumListScreen(
 										)
 									} else {
 										AlbumListScreenListItem(
-											modifier = Modifier.animateItem(),
+											modifier = Modifier.animateItem().entrance(entrance, albumIndex),
 											album = album,
 											selected = album == selectedAlbum,
 											starred = selectedAlbum?.starredAt != null,
@@ -286,7 +289,7 @@ fun AlbumListScreen(
 
 								if (selectedViewMode == ListViewMode.Grid) {
 									AlbumListScreenGridItem(
-										modifier = Modifier.animateItem(),
+										modifier = Modifier.animateItem().entrance(entrance, index),
 										tab = "albums",
 										album = album,
 										selected = album == selectedAlbum,
@@ -320,7 +323,7 @@ fun AlbumListScreen(
 									)
 								} else {
 									AlbumListScreenListItem(
-										modifier = Modifier.animateItem(),
+										modifier = Modifier.animateItem().entrance(entrance, index),
 										album = album,
 										selected = album == selectedAlbum,
 										starred = selectedAlbum?.starredAt != null,

@@ -6,6 +6,8 @@
 
 package paige.navic.ui.util
 
+import kotlin.math.roundToInt
+import androidx.compose.animation.core.FastOutSlowInEasing
 import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
@@ -123,4 +125,12 @@ fun Modifier.entrance(entrance: Entrance, index: Int): Modifier {
 		alpha = progress.value
 		translationY = (1f - progress.value) * 12.dp.toPx()
 	}
+}
+
+/** Counts up from 0 to [target] once (and to each new value), so a total reads as tallied, not dumped. */
+@Composable
+fun countUp(target: Int): Int {
+	val shown = remember { Animatable(0f) }
+	LaunchedEffect(target) { shown.animateTo(target.toFloat(), tween(900, easing = FastOutSlowInEasing)) }
+	return shown.value.roundToInt()
 }

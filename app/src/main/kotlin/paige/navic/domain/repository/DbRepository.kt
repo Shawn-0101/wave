@@ -147,10 +147,9 @@ class DbRepository(
 				}.awaitAll().flatten()
 			}
 
-			albumDao.deleteObsoleteAlbums(validAlbumIds)
 			// songs gone from the server: drop their downloaded files too (no FK on downloads),
 			// but only when two full syncs in a row miss them, so a rescan or an unmounted music
-			// folder cannot wipe the downloads. Until then the song row stays, so it still plays.
+			// folder cannot wipe the downloads. Until then the song and its album stay, so it still plays.
 			val missing = songDao.getAllSongIds().filter { it !in validSongIds }
 			val missingDownloaded = downloadManager.downloadedSongIds(missing).toSet()
 			val missingBefore = preferenceManager.missingDownloadedSongIds.toSet()
@@ -158,6 +157,8 @@ class DbRepository(
 			confirmed.forEach { downloadManager.deleteDownloadNow(it) }
 			val waiting = missingDownloaded - confirmed.toSet()
 			preferenceManager.missingDownloadedSongIds = waiting.toList()
+			val waitingAlbums = waiting.mapNotNull { songDao.getSongById(it)?.belongsToAlbumId }
+			albumDao.deleteObsoleteAlbums(validAlbumIds + waitingAlbums)
 			songDao.deleteObsoleteSongs(validSongIds + waiting)
 			reapplyPendingActions()
 

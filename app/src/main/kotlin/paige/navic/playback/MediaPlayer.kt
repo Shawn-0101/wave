@@ -99,6 +99,12 @@ class MediaPlayer(
 
 	private var pendingSyncState: PlayerUiState? = null
 
+	/**
+	 * Set while a headset or widget play with the app closed resumes the saved queue: the session
+	 * puts the items in the player, so the restore must not set them a second time.
+	 */
+	private var resumedBySession = false
+
 	/** Set once the user starts something, so the restored old session never overwrites it. */
 	private var userStartedPlayback = false
 
@@ -285,6 +291,7 @@ class MediaPlayer(
 	/** The saved queue, so a widget, headset or Bluetooth play can resume while the app is closed. */
 	fun playbackResumption(): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
 		val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+		resumedBySession = true
 		launch {
 			runCatching {
 				val state = stateRepository.state.first()
@@ -293,7 +300,10 @@ class MediaPlayer(
 				val index = state.currentIndex.takeIf { it in items.indices } ?: 0
 				val durationMs = state.queue[index].duration.inWholeMilliseconds
 				MediaSession.MediaItemsWithStartPosition(items, index, (state.progress * durationMs).toLong())
-			}.onSuccess { future.set(it) }.onFailure { future.setException(it) }
+			}.onSuccess { future.set(it) }.onFailure {
+				resumedBySession = false
+				future.setException(it)
+			}
 		}
 		return future
 	}
@@ -431,6 +441,11 @@ class MediaPlayer(
 
 				override fun onTimelineChanged(timeline: Timeline, reason: Int) {
 					updatePlaybackState()
+					if (resumedBySession && !timeline.isEmpty) {
+						// the resumed items are in: the saved shuffle order can be applied now
+						resumedBySession = false
+						ensureShuffleOrder()
+					}
 				}
 
 				override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -619,11 +634,31 @@ class MediaPlayer(
 		resetGain()
 	}
 
+	private fun Player.applyModes(state: PlayerUiState) {
+		shuffleModeEnabled = state.isShuffleEnabled
+		repeatMode = state.repeatMode
+		playbackParameters = PlaybackParameters(
+			state.playbackSpeed,
+			if (state.preservePitch) 1f else state.playbackSpeed
+		)
+	}
+
 	fun syncPlayerWithState(state: PlayerUiState) = launch {
 		val player = controller
 
 		if (player == null) {
 			pendingSyncState = state
+			return@launch
+		}
+
+		if (resumedBySession) {
+			// the items come from the session; only the modes are this side's to restore
+			player.applyModes(state)
+			if (player.mediaItemCount > 0) {
+				resumedBySession = false
+				updatePlaybackState()
+				ensureShuffleOrder()
+			}
 			return@launch
 		}
 
@@ -655,13 +690,7 @@ class MediaPlayer(
 		player.apply {
 			setMediaItems(mediaItems)
 			if (order.isNotEmpty()) pushShuffleOrder(order)
-
-			shuffleModeEnabled = state.isShuffleEnabled
-			repeatMode = state.repeatMode
-			playbackParameters = PlaybackParameters(
-				state.playbackSpeed,
-				if (state.preservePitch) 1f else state.playbackSpeed
-			)
+			applyModes(state)
 		}
 
 		val songDurationMs = state.queue.getOrNull(index)?.duration?.inWholeMilliseconds ?: 0L

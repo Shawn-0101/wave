@@ -100,6 +100,7 @@ class Scratcher {
 	// one flag per render thread: an old thread still stuck in a blocking write
 	// sees its own flag and exits, even after a new scratch has started
 	private var alive: AtomicBoolean? = null
+	private var thread: Thread? = null
 
 	fun start(fromFrame: Long) {
 		stop()
@@ -107,7 +108,12 @@ class Scratcher {
 		target = fromFrame.toDouble()
 		val flag = AtomicBoolean(true)
 		alive = flag
-		Thread({ render(rate, fromFrame.toDouble(), flag) }, "vinyl-scratch").start()
+		val previous = thread
+		thread = Thread({
+			// the old thread ends after its current block; two tracks must never play at once
+			previous?.join()
+			render(rate, fromFrame.toDouble(), flag)
+		}, "vinyl-scratch").apply { start() }
 	}
 
 	/** Moves the record to [frame] on the tape; the sound glides there at the finger's speed. */

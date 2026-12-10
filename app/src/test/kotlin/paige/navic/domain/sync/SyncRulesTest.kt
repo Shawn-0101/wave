@@ -5,6 +5,8 @@ import dev.zt64.subsonic.api.model.SubsonicException
 import paige.navic.database.entity.SyncActionType
 import paige.navic.database.entity.supersededTypes
 import java.io.IOException
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -23,9 +25,16 @@ class SyncRulesTest {
 		assertFalse(isPermanentSyncError(IOException("offline")))
 		assertFalse(isPermanentSyncError(SubsonicException(code = SubsonicErrorCode.WRONG_USERNAME_OR_PASSWORD)))
 		assertFalse(isPermanentSyncError(SubsonicException(code = SubsonicErrorCode.INCOMPATIBLE_SERVER_VERSION)))
-		assertFalse(isPermanentSyncError(SubsonicException(code = SubsonicErrorCode.GENERIC)))
-		assertTrue(isSkippableSyncError(SubsonicException(code = SubsonicErrorCode.GENERIC)))
-		assertFalse(isSkippableSyncError(IOException("offline")))
+	}
+
+	@Test
+	fun keepsGenericErrorsUntilTheyAreAWeekOld() {
+		val now = Instant.fromEpochMilliseconds(1_800_000_000_000)
+		val generic = SubsonicException(code = SubsonicErrorCode.GENERIC)
+		assertTrue(isSkippableSyncError(generic, now - 1.days, now))
+		assertFalse(isSkippableSyncError(generic, now - 8.days, now))
+		assertTrue(isPermanentSyncError(generic))
+		assertFalse(isSkippableSyncError(IOException("offline"), now, now))
 	}
 
 	@Test

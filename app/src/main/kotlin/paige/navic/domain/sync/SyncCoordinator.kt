@@ -45,10 +45,9 @@ class SyncCoordinator(
 
 		val actionResult = actionProcessor.processPending()
 
-		// a full pull would overwrite the queued changes that just failed to send
-		if (actionResult.isFailure || !isFullSyncDue(force)) {
-			return@withLock actionResult
-		}
+		if (!isFullSyncDue(force)) return@withLock actionResult
+		// queued changes that failed to send are laid over the pulled library again
+		// (DbRepository.reapplyPendingActions), so they don't hold back the library refresh
 
 		Logger.i("SyncCoordinator", "Starting full library pull...")
 
@@ -61,7 +60,8 @@ class SyncCoordinator(
 			Logger.e("SyncCoordinator", "couldn't sync library", it)
 		}
 
-		result
+		// failed actions still fail the run, so the worker retries sending them
+		actionResult.exceptionOrNull()?.let { Result.failure(it) } ?: result
 	}
 
 	suspend fun processActions(): Result<Unit> = mutex.withLock {

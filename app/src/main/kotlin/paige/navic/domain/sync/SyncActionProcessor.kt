@@ -15,19 +15,28 @@ import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.util.Logger
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /**
  * True when the server rejected this one action for good (gone, not allowed, bad request),
  * so retrying can never succeed. Auth/version/licence errors affect every action, so those
- * keep the queue and are retried once the account is fixed. GENERIC (code 0) is not here:
- * servers also send it for passing failures (busy database, rescan).
+ * keep the queue and are retried once the account is fixed. GENERIC (code 0) can also be a
+ * passing failure, so [isSkippableSyncError] is checked first.
  */
-/** A generic server error on one action: keep it queued for the next run, but send the rest now. */
-internal fun isSkippableSyncError(e: Throwable): Boolean =
-	e is SubsonicException && e.code == SubsonicErrorCode.GENERIC
+/**
+ * A generic server error on one action: keep it queued for the next run and send the rest now.
+ * An action still failing [GENERIC_ERROR_GIVE_UP] after it was queued is dropped like a rejected one.
+ */
+internal fun isSkippableSyncError(e: Throwable, queuedAt: Instant, now: Instant): Boolean =
+	e is SubsonicException && e.code == SubsonicErrorCode.GENERIC && now - queuedAt < GENERIC_ERROR_GIVE_UP
+
+internal val GENERIC_ERROR_GIVE_UP = 7.days
 
 internal fun isPermanentSyncError(e: Throwable): Boolean =
 	e is SubsonicException && e.code in setOf(
+		SubsonicErrorCode.GENERIC,
 		SubsonicErrorCode.REQUIRED_PARAMETER_MISSING,
 		SubsonicErrorCode.UNAUTHORIZED,
 		SubsonicErrorCode.DATA_NOT_FOUND
@@ -69,7 +78,7 @@ class SyncActionProcessor(
 					} catch (e: CancellationException) {
 						throw e
 					} catch (e: Exception) {
-						if (isSkippableSyncError(e)) {
+						if (isSkippableSyncError(e, time, Clock.System.now())) {
 							skipped += id
 							Logger.w("SyncActionProcessor", "Server error on $actionType for $itemId, kept for the next sync", e)
 							continue

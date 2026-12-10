@@ -22,6 +22,9 @@ import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.NetworkStatus
 import paige.navic.ui.util.AddressUtil
 import paige.navic.util.TTLLruCache
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
@@ -42,13 +45,21 @@ class NavicDnsResolver(
 		)
 		val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 		val PROBE_TTL_MS = TimeUnit.MINUTES.toMillis(5)
+		const val PROBE_WAIT_SECONDS = 15L
 	}
 
 	private val lock = Any()
 	private var chosenKey: List<String>? = null
 	private var chosenAlternate: HttpUrl? = null
 	private var chosenAt = 0L
-	private var probing = false
+	private var generation = 0
+	private var probeInFlight: CountDownLatch? = null
+
+	private sealed interface Step {
+		class Use(val alternate: HttpUrl?) : Step
+		class Wait(val probe: CountDownLatch) : Step
+		class Probe(val done: CountDownLatch, val generation: Int) : Step
+	}
 
 	init {
 		scope.launch {
@@ -63,9 +74,24 @@ class NavicDnsResolver(
 	/* clears cached lookups and re-probes the alternates, e.g. after a network or settings change */
 	fun invalidate() {
 		lookupCache.clear()
-		// mark stale but keep the old choice, so requests don't wait while one of them re-probes
-		synchronized(lock) { chosenAt = 0L }
+		synchronized(lock) {
+			chosenKey = null
+			generation++
+		}
 	}
+
+	/** The first alternate that answers as a Subsonic server, probed without credentials. */
+	private fun probe(chain: Interceptor.Chain, alternates: List<String>, server: HttpUrl): HttpUrl? =
+		alternates.asSequence()
+			.mapNotNull { parseAlternate(it, server) }
+			.firstOrNull { alt ->
+				runCatching {
+					chain.withConnectTimeout(1, TimeUnit.SECONDS)
+						.withReadTimeout(2, TimeUnit.SECONDS)
+						.proceed(Request.Builder().url(pingUrl(alt)).build())
+						.use { it.body.string().contains("subsonic-response") }
+				}.getOrDefault(false)
+			}
 
 	/** The configured server and its alternates, the only hosts "Ignore SSL certificates" covers. */
 	fun isServerHost(host: String?): Boolean {
@@ -94,34 +120,53 @@ class NavicDnsResolver(
 			}
 
 			val key = alternates + server.toString()
-			// probe outside the lock: only the request that claims the probe waits for it,
-			// the others keep using the last choice (or the server itself) meanwhile
-			val (current, mustProbe) = synchronized(lock) {
-				val stale = key != chosenKey || System.currentTimeMillis() - chosenAt > PROBE_TTL_MS
-				val claim = stale && !probing
-				if (claim) probing = true
-				(if (key == chosenKey) chosenAlternate else null) to claim
-			}
-			val alternate = if (!mustProbe) current else try {
-				// probe without credentials, so a stranger's device on the same IP learns nothing
-				val found = alternates.asSequence()
-					.mapNotNull { parseAlternate(it, server) }
-					.firstOrNull { alt ->
-						runCatching {
-							chain.withConnectTimeout(1, TimeUnit.SECONDS)
-								.withReadTimeout(2, TimeUnit.SECONDS)
-								.proceed(Request.Builder().url(pingUrl(alt)).build())
-								.use { it.body.string().contains("subsonic-response") }
-						}.getOrDefault(false)
+			var alternate: HttpUrl? = null
+			while (true) {
+				val step = synchronized(lock) {
+					val known = key == chosenKey
+					val inFlight = probeInFlight
+					when {
+						known && System.currentTimeMillis() - chosenAt <= PROBE_TTL_MS -> Step.Use(chosenAlternate)
+						inFlight == null -> CountDownLatch(1).let {
+							probeInFlight = it
+							Step.Probe(it, generation)
+						}
+						// a periodic re-check on the same network: the last choice is still right
+						known -> Step.Use(chosenAlternate)
+						// new network or settings: wait for the probe instead of guessing
+						else -> Step.Wait(inFlight)
 					}
-				synchronized(lock) {
-					chosenAlternate = found
-					chosenKey = key
-					chosenAt = System.currentTimeMillis()
 				}
-				found
-			} finally {
-				synchronized(lock) { probing = false }
+				when (step) {
+					is Step.Use -> {
+						alternate = step.alternate
+						break
+					}
+
+					is Step.Wait -> {
+						step.probe.await(PROBE_WAIT_SECONDS, TimeUnit.SECONDS)
+						if (chain.call().isCanceled()) throw IOException("Canceled")
+					}
+
+					is Step.Probe -> {
+						try {
+							alternate = probe(chain, alternates, server)
+							synchronized(lock) {
+								// a cancelled call fails every probe, and a network change makes
+								// the result stale: neither may become the cached choice
+								if (!chain.call().isCanceled() && step.generation == generation) {
+									chosenAlternate = alternate
+									chosenKey = key
+									chosenAt = System.currentTimeMillis()
+								}
+							}
+						} finally {
+							synchronized(lock) { probeInFlight = null }
+							step.done.countDown()
+						}
+						break
+					}
+				}
 			}
 
 			if (alternate == null) {
@@ -165,5 +210,7 @@ fun rewriteToAlternate(request: HttpUrl, server: HttpUrl, alternate: HttpUrl): H
 }
 
 fun InetAddress.isLocalOrPrivate(): Boolean {
-	return this.isLoopbackAddress || this.isSiteLocalAddress || this.isLinkLocalAddress
+	return this.isLoopbackAddress || this.isSiteLocalAddress || this.isLinkLocalAddress ||
+		// IPv6 unique local addresses (fc00::/7), the IPv6 form of a private LAN address
+		(this is Inet6Address && (address[0].toInt() and 0xfe) == 0xfc)
 }

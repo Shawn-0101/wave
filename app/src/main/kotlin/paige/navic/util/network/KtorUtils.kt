@@ -17,7 +17,7 @@ import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import okhttp3.Dns
 import okhttp3.OkHttpClient
-import okhttp3.internal.tls.OkHostnameVerifier
+import javax.net.ssl.HttpsURLConnection
 import paige.navic.domain.manager.runtime.PreferenceManager
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -68,8 +68,9 @@ fun buildOkHttpConfig(
 			)?.let {
 				sslSocketFactory(it, noopTrustManager)
 			}
+			val defaultVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
 			hostnameVerifier { host, session ->
-				dnsResolver.isServerHost(host) || OkHostnameVerifier.verify(host, session)
+				dnsResolver.isServerHost(host) || defaultVerifier.verify(host, session)
 			}
 		}
 

@@ -115,15 +115,14 @@ class SkipAction : ActionCallback {
 			// The callback's context is a broadcast receiver's, which may not bind to the service.
 			val app = context.applicationContext
 			val future = MediaController.Builder(app, ExoStateHolder.newSessionToken(app)).buildAsync()
-			val controller = suspendCancellableCoroutine { continuation ->
-				future.addListener({ continuation.resumeWith(runCatching { future.get() }) }, MoreExecutors.directExecutor())
-				// cancelled before the connection finished: release the controller once it is built
-				continuation.invokeOnCancellation { MediaController.releaseFuture(future) }
-			}
 			try {
+				val controller = suspendCancellableCoroutine { continuation ->
+					future.addListener({ continuation.resumeWith(runCatching { future.get() }) }, MoreExecutors.directExecutor())
+				}
 				if (parameters[forward] == true) controller.seekToNext() else controller.seekToPrevious()
 			} finally {
-				controller.release()
+				// releases the controller, or cancels the connection if it isn't built yet
+				MediaController.releaseFuture(future)
 			}
 		}
 	}

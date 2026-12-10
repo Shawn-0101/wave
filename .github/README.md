@@ -1,7 +1,52 @@
+# Navic Wave
+
+**An unofficial fork of [Navic](https://codeberg.org/paige/Navic) by paige.**
+
+Navic is a modern (Open)Subsonic music streaming app for Android. All credit for the
+original app goes to paige and the Navic contributors. Navic Wave is a personal fork that adds
+ListenBrainz recommendations, player visuals and a set of fixes on top of it.
+
+> [!IMPORTANT]
+> This fork is **not affiliated with or supported by the Navic project**.
+> Do not report bugs in this fork to Navic. Use this repository's issues instead.
+> If you want the official app, get it from [codeberg.org/paige/Navic](https://codeberg.org/paige/Navic).
+
 > [!NOTE]
->
-> In the interest of using free, open source, and ethical software, Navic (along with all of my
-> other projects) have [moved to Codeberg.](https://codeberg.org/paige/Navic)
->
-> Please change any links pointing to this repository to point to Codeberg instead as they may cease
-> to work in the future.
+> Much of the code in this fork was written with AI assistance (Claude).
+> Navic only accepts human-authored contributions under its
+> [Human Contribution Policy](../.forgejo/HUMAN-CONTRIBUTION-POLICY-2-NE.md). That policy applies to
+> Navic, not to this fork, so do not submit changes from this fork to Navic.
+
+## Changes from Navic
+
+This fork branches from Navic commit `0687fe24` ("clarify rpc"). The full list of changes is in the
+git history after that commit. In summary:
+
+* **For You**: ListenBrainz recommendations, radio and playlists matched to your own library,
+  with cover art, caching and an offline fallback
+* **Player**: visualiser and player visuals, a vinyl DJ deck with scratch sound, and a landscape
+  standby mode
+* **Sync and offline**: queued stars, ratings and playlist edits survive syncs and are sent in
+  order; downloads and deletions are more reliable
+* **Security**: HTTPS required for third-party services, "Ignore SSL" scoped to server hosts only,
+  API keys stored encrypted
+* **Battery**: less background work, throttled notification updates, fewer recompositions
+* **Widget**: previous, next and play work, and the widget follows every song change
+* **UI**: press feedback, list and grid entrance animations, friendlier empty states
+* **Many bug fixes**: queue, playlists, radio forms, scrobbling, equaliser, login and logout
+
+The app installs side by side with Navic, as `paige.navic.wave`.
+
+## Building
+
+See [BUILDING.md](../.forgejo/BUILDING.md). Clone with `--recurse-submodules`.
+
+## License
+
+Navic Wave is licensed under the **GNU General Public License v3.0 only**, the same license as
+Navic. See [LICENSE](../LICENSE). The original copyright notices are kept in the source files.
+
+Bundled libraries keep their own licenses:
+
+* `vendor/androidx-media`: Apache License 2.0
+* `vendor/subsonic-kotlin`: MIT License

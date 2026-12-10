@@ -25,6 +25,9 @@ on:
       - "!**/strings.xml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -63,8 +66,9 @@ jobs:
         if: github.event_name == 'push' && env.SIGNING_KEY_ALIAS != ''
         env:
           SIGNING_STORE_FILE: ${{ github.workspace }}/release.keystore
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
         run: |
-          echo "${{ secrets.KEYSTORE }}" | base64 -d > release.keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.keystore
           ./gradlew :app:packageDefaultRelease --stacktrace
           mv app/build/outputs/apk/**/**/*.apk ./
           ./gradlew :app:packageFdroidRelease --stacktrace
@@ -95,7 +99,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
     steps:
       - name: Download Artifacts
         uses: actions/download-artifact@v7
@@ -106,8 +109,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob globstar
+          apks=(**/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "No signed APKs to release: add the KEYSTORE and KEY_* secrets" >&2
+            exit 1
+          fi
 
-          gh release create "$GITHUB_REF_NAME" **/*.apk \
+          gh release create "$GITHUB_REF_NAME" "${apks[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
             --draft --generate-notes

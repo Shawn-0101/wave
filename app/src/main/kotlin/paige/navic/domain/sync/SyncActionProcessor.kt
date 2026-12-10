@@ -20,12 +20,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
- * True when the server rejected this one action for good (gone, not allowed, bad request),
- * so retrying can never succeed. Auth/version/licence errors affect every action, so those
- * keep the queue and are retried once the account is fixed. GENERIC (code 0) can also be a
- * passing failure, so [isSkippableSyncError] is checked first.
- */
-/**
  * A generic server error on one action: keep it queued for the next run and send the rest now.
  * An action still failing [GENERIC_ERROR_GIVE_UP] after its first failure is dropped like a rejected one.
  */
@@ -34,6 +28,12 @@ internal fun isSkippableSyncError(e: Throwable, failingSince: Instant, now: Inst
 
 internal val GENERIC_ERROR_GIVE_UP = 7.days
 
+/**
+ * True when the server rejected this one action for good (gone, not allowed, bad request),
+ * so retrying can never succeed. Auth/version/licence errors affect every action, so those
+ * keep the queue and are retried once the account is fixed. GENERIC (code 0) can also be a
+ * passing failure, so [isSkippableSyncError] is checked first.
+ */
 internal fun isPermanentSyncError(e: Throwable): Boolean =
 	e is SubsonicException && e.code in setOf(
 		SubsonicErrorCode.GENERIC,

@@ -16,6 +16,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import javax.net.ssl.HttpsURLConnection
 import paige.navic.domain.manager.runtime.PreferenceManager
@@ -51,7 +52,9 @@ fun buildOkHttpConfig(
 	proxyUrl: String? = null,
 	trustAllCerts: Boolean = false,
 	dnsResolver: Dns? = null,
-	customHeaders: Map<String, String>? = null
+	customHeaders: Map<String, String>? = null,
+	/** A server not saved yet (a login in progress) that "Ignore SSL certificates" also covers. */
+	pendingServerUrl: String? = null
 ): OkHttpClient.Builder {
 	return OkHttpClient.Builder().apply {
 		proxyUrl?.let {
@@ -62,7 +65,11 @@ fun buildOkHttpConfig(
 
 		// only the user's own server hosts are known through the resolver; without it, stay strict
 		if (trustAllCerts && dnsResolver is NavicDnsResolver) {
-			val noopTrustManager = NoopTrustManager(dnsResolver::isServerHost)
+			val pendingHost = pendingServerUrl?.toHttpUrlOrNull()?.host
+			val isServerHost = { host: String? ->
+				dnsResolver.isServerHost(host) || (host != null && host.equals(pendingHost, ignoreCase = true))
+			}
+			val noopTrustManager = NoopTrustManager(isServerHost)
 			createSSLSocketFactory(
 				arrayOf(noopTrustManager)
 			)?.let {
@@ -70,7 +77,7 @@ fun buildOkHttpConfig(
 			}
 			val defaultVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
 			hostnameVerifier { host, session ->
-				dnsResolver.isServerHost(host) || defaultVerifier.verify(host, session)
+				isServerHost(host) || defaultVerifier.verify(host, session)
 			}
 		}
 
@@ -100,13 +107,15 @@ fun createOkHttpClient(
 	proxyUrl: String?,
 	trustAllCerts: Boolean,
 	dnsResolver: Dns? = null,
-	customHeaders: Map<String, String>? = null
+	customHeaders: Map<String, String>? = null,
+	pendingServerUrl: String? = null
 ): OkHttpClient {
 	return buildOkHttpConfig(
 		proxyUrl,
 		trustAllCerts,
 		dnsResolver,
-		customHeaders
+		customHeaders,
+		pendingServerUrl
 	).build()
 }
 

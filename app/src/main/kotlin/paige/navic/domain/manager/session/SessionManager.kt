@@ -182,7 +182,8 @@ class SessionManager(
 			createOkHttpClient(
 				proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull(),
 				trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-				dnsResolver
+				dnsResolver,
+				pendingServerUrl = instanceUrl
 			)
 		)
 	)

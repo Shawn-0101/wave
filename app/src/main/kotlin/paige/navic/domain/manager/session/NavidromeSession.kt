@@ -50,6 +50,7 @@ class NavidromeSession(
 	 */
 	suspend fun <T> use(block: suspend (HttpClient, String, String) -> T): T {
 		val base = sessionManager.instanceUrl.trimEnd('/')
+		var rejected = false
 		val client = HttpClient(
 			buildKtorEngine(
 				buildOkHttpConfig(
@@ -58,19 +59,21 @@ class NavidromeSession(
 					dnsResolver,
 					preferenceManager.customHeadersMap()
 				)
-					// an expired or revoked token: the next call logs in again
 					.addInterceptor { chain ->
-						chain.proceed(chain.request()).also { if (it.code == 401) token = null }
+						chain.proceed(chain.request()).also { if (it.code == 401) rejected = true }
 					}
 					.addNetworkInterceptor(::requireSafeTransport)
 					.build()
 			)
 		)
 		return try {
-			val (reused, wasCached) = token(client, base)
-			val result = block(client, base, "Bearer $reused")
-			// the cached token was rejected (the 401 cleared it): log in again and repeat once
-			if (wasCached && token == null) block(client, base, "Bearer ${token(client, base).first}") else result
+			val (used, wasCached) = token(client, base)
+			rejected = false
+			val result = block(client, base, "Bearer $used")
+			if (!rejected) return result
+			// an expired or revoked token: drop it, and repeat once with a new login if it was a cached one
+			loginLock.withLock { if (token == used) token = null }
+			if (wasCached) block(client, base, "Bearer ${token(client, base).first}") else result
 		} finally {
 			client.close()
 		}

@@ -48,6 +48,7 @@ class NavicDnsResolver(
 	private var chosenKey: List<String>? = null
 	private var chosenAlternate: HttpUrl? = null
 	private var chosenAt = 0L
+	private var probing = false
 
 	init {
 		scope.launch {
@@ -59,10 +60,11 @@ class NavicDnsResolver(
 		}
 	}
 
-	/* clears cached lookups and the chosen alternate, e.g. after a network or settings change */
+	/* clears cached lookups and re-probes the alternates, e.g. after a network or settings change */
 	fun invalidate() {
 		lookupCache.clear()
-		synchronized(lock) { chosenKey = null }
+		// mark stale but keep the old choice, so requests don't wait while one of them re-probes
+		synchronized(lock) { chosenAt = 0L }
 	}
 
 	/** The configured server and its alternates, the only hosts "Ignore SSL certificates" covers. */
@@ -91,25 +93,35 @@ class NavicDnsResolver(
 				return@Interceptor chain.proceed(request)
 			}
 
-			val alternate = synchronized(lock) {
-				val key = alternates + server.toString()
-				val now = System.currentTimeMillis()
-				if (key != chosenKey || now - chosenAt > PROBE_TTL_MS) {
-					// probe without credentials, so a stranger's device on the same IP learns nothing
-					chosenAlternate = alternates.asSequence()
-						.mapNotNull { parseAlternate(it, server) }
-						.firstOrNull { alt ->
-							runCatching {
-								chain.withConnectTimeout(1, TimeUnit.SECONDS)
-									.withReadTimeout(2, TimeUnit.SECONDS)
-									.proceed(Request.Builder().url(pingUrl(alt)).build())
-									.use { it.body.string().contains("subsonic-response") }
-							}.getOrDefault(false)
-						}
+			val key = alternates + server.toString()
+			// probe outside the lock: only the request that claims the probe waits for it,
+			// the others keep using the last choice (or the server itself) meanwhile
+			val (current, mustProbe) = synchronized(lock) {
+				val stale = key != chosenKey || System.currentTimeMillis() - chosenAt > PROBE_TTL_MS
+				val claim = stale && !probing
+				if (claim) probing = true
+				(if (key == chosenKey) chosenAlternate else null) to claim
+			}
+			val alternate = if (!mustProbe) current else try {
+				// probe without credentials, so a stranger's device on the same IP learns nothing
+				val found = alternates.asSequence()
+					.mapNotNull { parseAlternate(it, server) }
+					.firstOrNull { alt ->
+						runCatching {
+							chain.withConnectTimeout(1, TimeUnit.SECONDS)
+								.withReadTimeout(2, TimeUnit.SECONDS)
+								.proceed(Request.Builder().url(pingUrl(alt)).build())
+								.use { it.body.string().contains("subsonic-response") }
+						}.getOrDefault(false)
+					}
+				synchronized(lock) {
+					chosenAlternate = found
 					chosenKey = key
-					chosenAt = now
+					chosenAt = System.currentTimeMillis()
 				}
-				chosenAlternate
+				found
+			} finally {
+				synchronized(lock) { probing = false }
 			}
 
 			if (alternate == null) {

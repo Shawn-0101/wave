@@ -148,6 +148,8 @@ class PreferenceManager(
 
 	// sync related settings
 	var lastFullSyncTime by preference(0L)
+	// downloaded songs missing from the last full sync; their files go only if the next sync misses them too
+	var missingDownloadedSongIds by jsonPreference<List<String>>(emptyList())
 
 	// sorting/view mode preferences
 	var albumListViewMode by preference(ListViewMode.Grid)

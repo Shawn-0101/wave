@@ -6,6 +6,7 @@
 
 package paige.navic.playback.exoplayer.impl.playback
 
+import java.util.concurrent.atomic.AtomicBoolean
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -96,18 +97,17 @@ class Scratcher {
 	@Volatile
 	private var target = 0.0
 
-	@Volatile
-	private var running = false
-	private var position = 0.0
-	private var thread: Thread? = null
+	// one flag per render thread: an old thread still stuck in a blocking write
+	// sees its own flag and exits, even after a new scratch has started
+	private var alive: AtomicBoolean? = null
 
 	fun start(fromFrame: Long) {
 		stop()
 		val rate = ScratchTape.sampleRate.takeIf { it > 0 } ?: return
-		position = fromFrame.toDouble()
-		target = position
-		running = true
-		thread = Thread({ render(rate) }, "vinyl-scratch").apply { start() }
+		target = fromFrame.toDouble()
+		val flag = AtomicBoolean(true)
+		alive = flag
+		Thread({ render(rate, fromFrame.toDouble(), flag) }, "vinyl-scratch").start()
 	}
 
 	/** Moves the record to [frame] on the tape; the sound glides there at the finger's speed. */
@@ -117,22 +117,21 @@ class Scratcher {
 
 	/** Stops the sound and returns where the record ended up on the tape. */
 	fun stop(): Double {
-		running = false
-		thread?.join(200)
-		thread = null
+		alive?.set(false)
+		alive = null
 		return target
 	}
 
-	private fun render(rate: Int) {
+	private fun render(rate: Int, from: Double, alive: AtomicBoolean) {
 		// A scratch glitch must never take the whole app down.
 		try {
-			renderUnsafe(rate)
+			renderUnsafe(rate, from, alive)
 		} catch (e: Throwable) {
-			running = false
+			alive.set(false)
 		}
 	}
 
-	private fun renderUnsafe(rate: Int) {
+	private fun renderUnsafe(rate: Int, from: Double, alive: AtomicBoolean) {
 		Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
 		val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
 		val track = AudioTrack.Builder()
@@ -155,11 +154,12 @@ class Scratcher {
 		val block = FloatArray(BLOCK_FRAMES * 2)
 		val frame = FloatArray(2)
 		val follow = 1f - exp(-1f / (rate * FOLLOW_SECONDS)).toFloat()
+		var position = from
 		var speed = 0f
 		var gain = 0f
 		try {
 			track.play()
-			while (running) {
+			while (alive.get()) {
 				for (i in 0 until BLOCK_FRAMES) {
 					// Head for the finger's spot over a few milliseconds: that glide is the scratch.
 					val wanted = ((target - position) / (rate * CATCH_UP_SECONDS)).toFloat()

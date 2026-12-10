@@ -23,6 +23,9 @@ class SyncRulesTest {
 		assertFalse(isPermanentSyncError(IOException("offline")))
 		assertFalse(isPermanentSyncError(SubsonicException(code = SubsonicErrorCode.WRONG_USERNAME_OR_PASSWORD)))
 		assertFalse(isPermanentSyncError(SubsonicException(code = SubsonicErrorCode.INCOMPATIBLE_SERVER_VERSION)))
+		assertFalse(isPermanentSyncError(SubsonicException(code = SubsonicErrorCode.GENERIC)))
+		assertTrue(isSkippableSyncError(SubsonicException(code = SubsonicErrorCode.GENERIC)))
+		assertFalse(isSkippableSyncError(IOException("offline")))
 	}
 
 	@Test

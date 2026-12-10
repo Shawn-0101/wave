@@ -290,7 +290,7 @@ class ListenBrainzRepository(
 		}
 	}.getOrNull()
 
-	/** Last result per account; recommendations change daily at most. */
+	/** Last result per account and music server login; recommendations change daily at most. */
 	private var cached: Pair<Long, Recommendations>? = null
 	private var cachedUser = ""
 
@@ -303,8 +303,10 @@ class ListenBrainzRepository(
 		onProgress: (Recommendations) -> Unit = {}
 	): Recommendations {
 		val account = user
+		// library matches hold song ids of one server, so a new login must not reuse them
+		val cacheKey = "$account\n${sessionManager.instanceUrl}\n${sessionManager.username}"
 		cached?.let { (time, result) ->
-			if (!refresh && cachedUser == account && System.currentTimeMillis() - time < CACHE_MILLIS) return result
+			if (!refresh && cachedUser == cacheKey && System.currentTimeMillis() - time < CACHE_MILLIS) return result
 		}
 		val playlists = listenBrainzGet("$API_URL/user/${account.encodeURLPathPart()}/playlists/createdfor?count=25")
 		// A deleted or slow playlist is skipped; only all of them failing is an error.
@@ -331,7 +333,7 @@ class ListenBrainzRepository(
 		}
 		return result().also {
 			cached = System.currentTimeMillis() to it
-			cachedUser = account
+			cachedUser = cacheKey
 		}
 	}
 

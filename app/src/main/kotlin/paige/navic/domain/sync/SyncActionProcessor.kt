@@ -19,11 +19,15 @@ import paige.navic.util.Logger
 /**
  * True when the server rejected this one action for good (gone, not allowed, bad request),
  * so retrying can never succeed. Auth/version/licence errors affect every action, so those
- * keep the queue and are retried once the account is fixed.
+ * keep the queue and are retried once the account is fixed. GENERIC (code 0) is not here:
+ * servers also send it for passing failures (busy database, rescan).
  */
+/** A generic server error on one action: keep it queued for the next run, but send the rest now. */
+internal fun isSkippableSyncError(e: Throwable): Boolean =
+	e is SubsonicException && e.code == SubsonicErrorCode.GENERIC
+
 internal fun isPermanentSyncError(e: Throwable): Boolean =
 	e is SubsonicException && e.code in setOf(
-		SubsonicErrorCode.GENERIC,
 		SubsonicErrorCode.REQUIRED_PARAMETER_MISSING,
 		SubsonicErrorCode.UNAUTHORIZED,
 		SubsonicErrorCode.DATA_NOT_FOUND
@@ -35,9 +39,10 @@ class SyncActionProcessor(
 	private val snackBarManager: SnackBarManager
 ) {
 	suspend fun processPending(): Result<Unit> {
+		val skipped = mutableSetOf<Int>()
 		try {
 			while (true) {
-				val actions = syncDao.getPendingActions()
+				val actions = syncDao.getPendingActions().filter { it.id !in skipped }
 				if (actions.isEmpty()) return Result.success(Unit)
 
 				for ((id, actionType, itemId, time) in actions) {
@@ -64,6 +69,11 @@ class SyncActionProcessor(
 					} catch (e: CancellationException) {
 						throw e
 					} catch (e: Exception) {
+						if (isSkippableSyncError(e)) {
+							skipped += id
+							Logger.w("SyncActionProcessor", "Server error on $actionType for $itemId, kept for the next sync", e)
+							continue
+						}
 						if (!isPermanentSyncError(e)) throw e
 						// drop it so it can't block every later action in the queue
 						syncDao.removeAction(id)

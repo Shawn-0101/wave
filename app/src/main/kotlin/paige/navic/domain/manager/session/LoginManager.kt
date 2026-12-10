@@ -206,6 +206,7 @@ class LoginManager(
 			repository.removeEverything()
 			// otherwise the next login's periodic worker thinks it synced recently
 			preferenceManager.lastFullSyncTime = 0
+			preferenceManager.missingDownloadedSongIds = emptyList()
 		}
 	}
 }

@@ -238,25 +238,32 @@ class DownloadManager(
 	}
 
 	fun deleteDownload(songId: String) {
-		scope.launch {
-			val existing = downloadDao.getDownloadById(songId)
-			val song = songDao.getSongById(songId)
-			val coverArtId = song?.coverArtId
-			downloadDao.deleteDownload(songId)
+		scope.launch { deleteDownloadNow(songId) }
+	}
 
-			val filePath = existing?.filePath
-			if (filePath != null) {
-				storageManager.deleteFile(filePath)
-				storageManager.deleteTempFile(filePath)
-			} else {
-				storageManager.deleteSongFiles(songId, song?.belongsToAlbumId)
-			}
+	/** Songs of [songIds] that are downloaded or downloading. */
+	suspend fun downloadedSongIds(songIds: Collection<String>): List<String> =
+		songIds.chunked(500).flatMap { downloadDao.getActiveOrCompletedDownloadIds(it) }
 
-			if (existing != null && coverArtId != null &&
-				downloadDao.countDownloadedSongsWithCoverArt(coverArtId) == 0
-			) {
-				storageManager.deleteCoverArt(coverArtId)
-			}
+	/** Deletes at once, so a caller can remove the song row afterwards without losing its cover id. */
+	suspend fun deleteDownloadNow(songId: String) {
+		val existing = downloadDao.getDownloadById(songId)
+		val song = songDao.getSongById(songId)
+		val coverArtId = song?.coverArtId
+		downloadDao.deleteDownload(songId)
+
+		val filePath = existing?.filePath
+		if (filePath != null) {
+			storageManager.deleteFile(filePath)
+			storageManager.deleteTempFile(filePath)
+		} else {
+			storageManager.deleteSongFiles(songId, song?.belongsToAlbumId)
+		}
+
+		if (existing != null && coverArtId != null &&
+			downloadDao.countDownloadedSongsWithCoverArt(coverArtId) == 0
+		) {
+			storageManager.deleteCoverArt(coverArtId)
 		}
 	}
 

@@ -117,6 +117,8 @@ class SkipAction : ActionCallback {
 			val future = MediaController.Builder(app, ExoStateHolder.newSessionToken(app)).buildAsync()
 			val controller = suspendCancellableCoroutine { continuation ->
 				future.addListener({ continuation.resumeWith(runCatching { future.get() }) }, MoreExecutors.directExecutor())
+				// cancelled before the connection finished: release the controller once it is built
+				continuation.invokeOnCancellation { MediaController.releaseFuture(future) }
 			}
 			try {
 				if (parameters[forward] == true) controller.seekToNext() else controller.seekToPrevious()

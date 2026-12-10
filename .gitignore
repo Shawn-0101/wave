@@ -15,3 +15,13 @@
 
 /keystore/
 /NavicWave.apk
+
+# never publish local data, signing files or builds
+/server/
+/wallpaper/
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+.env*

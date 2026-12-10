@@ -39,7 +39,7 @@ class LibrarySyncWorker(
 		suspend fun showProgress(progress: Float, message: Int) {
 			if (!canShowForeground) return
 			try {
-				showProgress(progress, message)
+				setForeground(createForegroundInfo(progress, message))
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {

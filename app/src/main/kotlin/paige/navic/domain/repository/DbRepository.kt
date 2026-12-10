@@ -36,6 +36,7 @@ import paige.navic.database.entity.SongEntity
 import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
+import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainArtist
@@ -55,7 +56,8 @@ class DbRepository(
 	private val lyricDao: LyricDao,
 	private val syncDao: SyncActionDao,
 	private val sessionManager: SessionManager,
-	private val downloadManager: DownloadManager
+	private val downloadManager: DownloadManager,
+	private val preferenceManager: PreferenceManager
 ) {
 	private val concurrentRequestLimit = Semaphore(20)
 
@@ -146,10 +148,17 @@ class DbRepository(
 			}
 
 			albumDao.deleteObsoleteAlbums(validAlbumIds)
-			// songs gone from the server: drop their downloaded files too (no FK on downloads)
-			songDao.getAllSongIds().filter { it !in validSongIds }
-				.forEach { downloadManager.deleteDownload(it) }
-			songDao.deleteObsoleteSongs(validSongIds)
+			// songs gone from the server: drop their downloaded files too (no FK on downloads),
+			// but only when two full syncs in a row miss them, so a rescan or an unmounted music
+			// folder cannot wipe the downloads. Until then the song row stays, so it still plays.
+			val missing = songDao.getAllSongIds().filter { it !in validSongIds }
+			val missingDownloaded = downloadManager.downloadedSongIds(missing).toSet()
+			val missingBefore = preferenceManager.missingDownloadedSongIds.toSet()
+			val confirmed = missingDownloaded.filter { it in missingBefore }
+			confirmed.forEach { downloadManager.deleteDownloadNow(it) }
+			val waiting = missingDownloaded - confirmed.toSet()
+			preferenceManager.missingDownloadedSongIds = waiting.toList()
+			songDao.deleteObsoleteSongs(validSongIds + waiting)
 			reapplyPendingActions()
 
 			progressCallback(1.0f, R.string.info_syncing_finished)

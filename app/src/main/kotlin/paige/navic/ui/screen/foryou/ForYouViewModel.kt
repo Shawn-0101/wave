@@ -8,6 +8,7 @@ package paige.navic.ui.screen.foryou
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,8 @@ class ForYouViewModel(
 	private val _state = MutableStateFlow<ForYouState>(ForYouState.Loading)
 	val state: StateFlow<ForYouState> = _state.asStateFlow()
 
+	private var loadJob: Job? = null
+
 	init {
 		load()
 	}
@@ -51,12 +54,14 @@ class ForYouViewModel(
 
 	/** [refresh] skips the cached result, for an explicit retry. */
 	fun load(refresh: Boolean = false) {
+		// an older load could finish last and overwrite the newer state
+		loadJob?.cancel()
 		if (repository.user.isEmpty()) {
 			_state.value = ForYouState.NotLinked
 			return
 		}
 		_state.value = ForYouState.Loading
-		viewModelScope.launch {
+		loadJob = viewModelScope.launch {
 			_state.value = try {
 				val result = repository.recommendations(refresh) { partial ->
 					if (partial.library.isNotEmpty() || partial.discover.isNotEmpty()) {

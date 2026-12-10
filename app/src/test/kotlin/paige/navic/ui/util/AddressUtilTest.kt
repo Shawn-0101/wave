@@ -9,14 +9,16 @@ import kotlin.test.assertTrue
 class AddressUtilTest {
 	@Test
 	fun homeNetworkAddressesAreLocal() {
-		listOf("192.168.1.10", "10.0.0.5", "172.16.1.1", "169.254.1.1", "127.0.0.1").forEach {
+		listOf("192.168.1.10", "10.0.0.5", "172.16.1.1", "169.254.1.1", "127.0.0.1", "100.64.0.1", "100.127.255.1", "fd12::1").forEach {
 			assertTrue(AddressUtil.isAddressLocal(it), it)
 		}
 	}
 
 	@Test
 	fun publicAddressesAreNotLocal() {
-		assertFalse(AddressUtil.isAddressLocal("8.8.8.8"))
+		listOf("8.8.8.8", "100.128.0.1", "99.64.0.1", "2001:db8::1").forEach {
+			assertFalse(AddressUtil.isAddressLocal(it), it)
+		}
 	}
 
 	@Test

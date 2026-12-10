@@ -12,6 +12,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
+import kotlin.time.Instant
 
 @Dao
 interface SyncActionDao {
@@ -24,6 +25,9 @@ interface SyncActionDao {
 
 	@Query("DELETE FROM SyncActionEntity WHERE id = :id")
 	suspend fun removeAction(id: Int)
+
+	@Query("UPDATE SyncActionEntity SET firstFailedAt = :at WHERE id = :id AND firstFailedAt IS NULL")
+	suspend fun markFailing(id: Int, at: Instant)
 
 	@Query("DELETE FROM SyncActionEntity")
 	suspend fun clearAllActions()

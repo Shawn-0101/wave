@@ -36,5 +36,7 @@ data class SyncActionEntity(
 	val actionType: SyncActionType,
 	val itemId: String,
 	@ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
-	val time: Instant = Clock.System.now()
+	val time: Instant = Clock.System.now(),
+	/** When the server first answered this action with a generic error; null while none has. */
+	val firstFailedAt: Instant? = null
 )

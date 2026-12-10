@@ -9,16 +9,21 @@ package paige.navic.work
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import paige.navic.R
 import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.sync.SyncCoordinator
 import paige.navic.util.Logger
+
+private const val PROGRESS_INTERVAL_MS = 500L
 
 class LibrarySyncWorker(
 	context: Context,
@@ -51,15 +56,26 @@ class LibrarySyncWorker(
 		showProgress(0f, R.string.info_syncing)
 
 		return try {
+			// the sync reports once per album from many coroutines; pass on at most a few per second
+			val progressLock = Mutex()
+			var lastMessage = 0
+			var lastUpdate = 0L
 			val result = syncCoordinator.run(force) { progress, message ->
-				setProgress(
-					workDataOf(
-						WorkKeys.PROGRESS to progress,
-						WorkKeys.MESSAGE to message
+				progressLock.withLock {
+					val now = SystemClock.elapsedRealtime()
+					if (message == lastMessage && progress < 1f && now - lastUpdate < PROGRESS_INTERVAL_MS) {
+						return@withLock
+					}
+					lastMessage = message
+					lastUpdate = now
+					setProgress(
+						workDataOf(
+							WorkKeys.PROGRESS to progress,
+							WorkKeys.MESSAGE to message
+						)
 					)
-				)
-
-				showProgress(progress, message)
+					showProgress(progress, message)
+				}
 			}
 
 			if (result.isSuccess) {

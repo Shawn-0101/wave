@@ -24,6 +24,7 @@ import kotlinx.serialization.json.put
 import okhttp3.Interceptor
 import okhttp3.Response
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.util.network.AlternateProbe
 import paige.navic.util.network.NavicDnsResolver
 import paige.navic.util.network.buildKtorEngine
 import paige.navic.util.network.buildOkHttpConfig
@@ -66,16 +67,20 @@ class NavidromeSession(
 			)
 		)
 		return try {
-			block(client, base, "Bearer ${token(client, base)}")
+			val (reused, wasCached) = token(client, base)
+			val result = block(client, base, "Bearer $reused")
+			// the cached token was rejected (the 401 cleared it): log in again and repeat once
+			if (wasCached && token == null) block(client, base, "Bearer ${token(client, base).first}") else result
 		} finally {
 			client.close()
 		}
 	}
 
-	private suspend fun token(client: HttpClient, base: String): String = loginLock.withLock {
+	/** The login token, and whether it came from the cache. */
+	private suspend fun token(client: HttpClient, base: String): Pair<String, Boolean> = loginLock.withLock {
 		val account = "$base\n${sessionManager.username}\n${sessionManager.password}"
 		token?.let {
-			if (account == tokenAccount && System.currentTimeMillis() - tokenTime < TOKEN_MILLIS) return it
+			if (account == tokenAccount && System.currentTimeMillis() - tokenTime < TOKEN_MILLIS) return it to true
 		}
 		val response = client.post("$base/auth/login") {
 			contentType(ContentType.Application.Json)
@@ -93,7 +98,7 @@ class NavidromeSession(
 		token = newToken
 		tokenAccount = account
 		tokenTime = System.currentTimeMillis()
-		newToken
+		newToken to false
 	}
 
 	companion object {
@@ -106,7 +111,7 @@ class NavidromeSession(
 		 */
 		private fun requireSafeTransport(chain: Interceptor.Chain): Response {
 			val request = chain.request()
-			if (!request.isHttps) {
+			if (!request.isHttps && request.tag(AlternateProbe::class.java) == null) {
 				val route = chain.connection()?.route()
 				val address = route?.socketAddress?.address
 				val direct = route?.proxy?.type() == Proxy.Type.DIRECT

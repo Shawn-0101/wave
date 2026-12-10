@@ -24,6 +24,7 @@ import paige.navic.ui.util.AddressUtil
 import paige.navic.util.TTLLruCache
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
+import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
@@ -88,7 +89,7 @@ class NavicDnsResolver(
 				runCatching {
 					chain.withConnectTimeout(1, TimeUnit.SECONDS)
 						.withReadTimeout(2, TimeUnit.SECONDS)
-						.proceed(Request.Builder().url(pingUrl(alt)).build())
+						.proceed(Request.Builder().url(pingUrl(alt)).tag(AlternateProbe::class.java, AlternateProbe).build())
 						.use { it.body.string().contains("subsonic-response") }
 				}.getOrDefault(false)
 			}
@@ -209,8 +210,14 @@ fun rewriteToAlternate(request: HttpUrl, server: HttpUrl, alternate: HttpUrl): H
 		.build()
 }
 
+/** Tags the alternate probe: a ping without credentials, so transport rules for logins don't apply. */
+object AlternateProbe
+
 fun InetAddress.isLocalOrPrivate(): Boolean {
-	return this.isLoopbackAddress || this.isSiteLocalAddress || this.isLinkLocalAddress ||
+	val bytes = address
+	return isLoopbackAddress || isSiteLocalAddress || isLinkLocalAddress ||
 		// IPv6 unique local addresses (fc00::/7), the IPv6 form of a private LAN address
-		(this is Inet6Address && (address[0].toInt() and 0xfe) == 0xfc)
+		(this is Inet6Address && (bytes[0].toInt() and 0xfe) == 0xfc) ||
+		// shared address space 100.64.0.0/10 (carrier NAT, and Tailscale's VPN addresses)
+		(this is Inet4Address && (bytes[0].toInt() and 0xff) == 100 && (bytes[1].toInt() and 0xc0) == 64)
 }

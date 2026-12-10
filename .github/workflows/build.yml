@@ -34,6 +34,11 @@ jobs:
     name: Android
     #runs-on: codeberg-medium
     runs-on: ubuntu-latest
+    # job level, so the release step's condition can see whether signing secrets exist
+    env:
+      SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -55,11 +60,8 @@ jobs:
 
       - name: Build with Gradle (release)
         id: build_release
-        if: github.event_name == 'push' && env.SIGNING_KEY_ALIAS
+        if: github.event_name == 'push' && env.SIGNING_KEY_ALIAS != ''
         env:
-          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_STORE_FILE: ${{ github.workspace }}/release.keystore
         run: |
           echo "${{ secrets.KEYSTORE }}" | base64 -d > release.keystore

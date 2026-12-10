@@ -27,10 +27,10 @@ import kotlin.time.Instant
  */
 /**
  * A generic server error on one action: keep it queued for the next run and send the rest now.
- * An action still failing [GENERIC_ERROR_GIVE_UP] after it was queued is dropped like a rejected one.
+ * An action still failing [GENERIC_ERROR_GIVE_UP] after its first failure is dropped like a rejected one.
  */
-internal fun isSkippableSyncError(e: Throwable, queuedAt: Instant, now: Instant): Boolean =
-	e is SubsonicException && e.code == SubsonicErrorCode.GENERIC && now - queuedAt < GENERIC_ERROR_GIVE_UP
+internal fun isSkippableSyncError(e: Throwable, failingSince: Instant, now: Instant): Boolean =
+	e is SubsonicException && e.code == SubsonicErrorCode.GENERIC && now - failingSince < GENERIC_ERROR_GIVE_UP
 
 internal val GENERIC_ERROR_GIVE_UP = 7.days
 
@@ -54,7 +54,7 @@ class SyncActionProcessor(
 				val actions = syncDao.getPendingActions().filter { it.id !in skipped }
 				if (actions.isEmpty()) return Result.success(Unit)
 
-				for ((id, actionType, itemId, time) in actions) {
+				for ((id, actionType, itemId, time, firstFailedAt) in actions) {
 					try {
 						when (actionType) {
 							SyncActionType.STAR -> sessionManager.api.star(itemId)
@@ -78,7 +78,9 @@ class SyncActionProcessor(
 					} catch (e: CancellationException) {
 						throw e
 					} catch (e: Exception) {
-						if (isSkippableSyncError(e, time, Clock.System.now())) {
+						val now = Clock.System.now()
+						if (firstFailedAt == null && isSkippableSyncError(e, now, now)) syncDao.markFailing(id, now)
+						if (isSkippableSyncError(e, firstFailedAt ?: now, now)) {
 							skipped += id
 							Logger.w("SyncActionProcessor", "Server error on $actionType for $itemId, kept for the next sync", e)
 							continue

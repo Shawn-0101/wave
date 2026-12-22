@@ -1,0 +1,48 @@
+name: "Bug report"
+description: Report a problem with Wave
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "This form is public. Remove passwords, tokens and server addresses from logs and screenshots."
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Say what happened and what you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Logs and screenshots
+    validations:
+      required: false
+  - type: input
+    id: app-version
+    attributes:
+      label: Wave version
+      description: Find this in Settings > About
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Galaxy S24, Android 16
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Music server and version
+      placeholder: Navidrome 0.58
+    validations:
+      required: true

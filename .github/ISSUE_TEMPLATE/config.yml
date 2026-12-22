@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Security problem"
+    url: https://github.com/Shawn-0101/wave/security/advisories/new
+    about: Report security problems in private, not in a public issue
+  - name: "Navic, the original app"
+    url: https://codeberg.org/paige/Navic
+    about: Wave is a fork. Questions about the original app belong there

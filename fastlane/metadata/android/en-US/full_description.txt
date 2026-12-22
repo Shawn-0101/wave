@@ -12,7 +12,6 @@
 
 <h2>Links</h2>
 <ul>
-	<li><a href="https://navic.app/">Website</a></li>
-	<li><a href="https://codeberg.org/paige/Navic">Codeberg</a></li>
-	<li><a href="https://hosted.weblate.org/engage/navic/">Translations</a></li>
+	<li><a href="https://github.com/Shawn-0101/wave">Source code</a></li>
+	<li><a href="https://codeberg.org/paige/Navic">Navic, the original app by paige</a></li>
 </ul>

@@ -91,17 +91,10 @@ android {
 			"\"$escaped\""
 		} ?: "null"
 
-		fun executeCommand(vararg args: String): String? {
-			val command = Runtime.getRuntime().exec(args)
-			val result = command.waitFor()
-			return if (result == 0) {
-				command.inputStream.readBytes()
-					.toString(Charsets.UTF_8)
-					.takeIf { it.isNotBlank() }
-			} else {
-				null
-			}
-		}
+		// providers.exec, so that the configuration cache notices a new commit
+		fun executeCommand(vararg args: String): String? = runCatching {
+			providers.exec { commandLine(*args) }.standardOutput.asText.get()
+		}.getOrNull()?.takeIf { it.isNotBlank() }
 
 		val commitHash = executeCommand("git", "rev-parse", "HEAD")
 		val commitMessage = executeCommand("git", "log", "-1", "--pretty=%B")

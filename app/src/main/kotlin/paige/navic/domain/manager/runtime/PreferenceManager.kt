@@ -77,8 +77,14 @@ class PreferenceManager(
 	var replayGainMode by preference(ReplayGainMode.Off)
 	var rgAmpGain by preference(0f)
 	var ampGain by preference(0f)
+	var volumeBoost by preference(0f)
+	var crossfadeSeconds by preference(0)
 	var gaplessPlayback by preference(true)
 	var audioOffload by preference(false)
+
+	/** Offload hands whole songs to the audio chip, which cannot play two at once. */
+	val activeCrossfadeSeconds: Int
+		get() = if (audioOffload) 0 else crossfadeSeconds
 	var floatOutputEnabled by preference(false)
 
 	// TODO: better names and strings for these transcoding settings

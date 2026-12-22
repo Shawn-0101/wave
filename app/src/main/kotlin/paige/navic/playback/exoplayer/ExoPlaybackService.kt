@@ -23,6 +23,9 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import paige.navic.R
 import paige.navic.domain.manager.playback.EqualizerManager
+import paige.navic.domain.manager.playback.SleepTimerManager
+import paige.navic.domain.manager.playback.SleepTimerMode
+import paige.navic.playback.exoplayer.impl.listeners.DeckListener
 import paige.navic.playback.exoplayer.impl.listeners.ScrobbleExoListener
 import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationStringIds
@@ -32,6 +35,7 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.session.DownloadManager
 import androidx.core.net.toUri
+import paige.navic.playback.exoplayer.impl.playback.Crossfader
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
 
 @OptIn(UnstableApi::class)
@@ -49,9 +53,12 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 	private val preferenceManager: PreferenceManager by inject()
 	private val equalizerManager: EqualizerManager by inject()
 	private val downloadManager: DownloadManager by inject()
+	private val sleepTimerManager: SleepTimerManager by inject()
 
 	// The service lives whenever music plays, even with the app closed, so it is what tells the widgets.
-	private val widgetUpdater = object : Player.Listener {
+	private val widgetUpdater = object : DeckListener {
+		override fun onPlayerChanged(player: Player) = broadcastNowPlaying(player)
+
 		override fun onEvents(player: Player, events: Player.Events) {
 			if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED)) {
 				broadcastNowPlaying(player)
@@ -62,6 +69,8 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 	private lateinit var exoEqualizerManager: ExoEqualizerManager
 
 	private lateinit var scrobbleListener: ScrobbleExoListener
+
+	private lateinit var crossfader: Crossfader
 
 	override fun onCreate() {
 		super.onCreate()
@@ -83,19 +92,26 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 
 		setMediaNotificationProvider(notificationProvider)
 
-		stateHolder.playerInstance.let { player ->
-			player as Player
-
+		stateHolder.apply {
 			scrobbleListener = ScrobbleExoListener(
-				player,
+				playerInstance,
 				reachability,
 				syncManager,
 				sessionManager,
 				preferenceManager
 			)
 
-			player.addListener(exoEqualizerManager)
-			player.addListener(widgetUpdater)
+			crossfader = Crossfader(
+				decks = this,
+				seconds = { preferenceManager.activeCrossfadeSeconds },
+				// The timer pauses at the song change, which a crossfade would make too early.
+				mustPlayToEnd = { (sleepTimerManager.mode.value as? SleepTimerMode.Songs)?.remaining == 1 }
+			)
+
+			addPlayerListener(scrobbleListener)
+			addPlayerListener(crossfader)
+			addPlayerListener(exoEqualizerManager)
+			addPlayerListener(widgetUpdater)
 
 			exoEqualizerManager.apply {
 				applyEqualizerMode(equalizerManager.config.value.mode)
@@ -131,9 +147,9 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 	}
 
 	override fun onDestroy() {
-		stateHolder.playerInstance.removeListener(widgetUpdater)
 		exoEqualizerManager.releaseEqualizer()
 		scrobbleListener.release()
+		crossfader.release()
 		serviceScope.cancel()
 		// The equalizer config collector would otherwise outlive the service and pile up on restarts.
 		scope.cancel()

@@ -42,6 +42,7 @@ fun SettingsSliderItem(
 				value = value,
 				valueRange = valueRange,
 				onValueChange = onValueChange,
+				enabled = enabled,
 				steps = steps
 			)
 		},

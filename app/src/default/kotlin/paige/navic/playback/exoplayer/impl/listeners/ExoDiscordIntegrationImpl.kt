@@ -34,7 +34,7 @@ import paige.navic.domain.model.settings.DiscordStatusType
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.SongRepository
 
-class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
+class ExoDiscordIntegrationImpl(private var player: Player) : ExoDiscordIntegration {
 	private val context: Context by inject()
 	private val preferenceManager: PreferenceManager by inject()
 	private val songRepository: SongRepository by inject()
@@ -85,6 +85,11 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 
 	private fun launch(block: suspend CoroutineScope.() -> Unit) {
 		scope.launch(block = block)
+	}
+
+	override fun onPlayerChanged(player: Player) {
+		this.player = player
+		launch { setCurrentActivity(player.currentMediaItem) }
 	}
 
 	override fun onPlaybackStateChanged(playbackState: @Player.State Int) {

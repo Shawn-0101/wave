@@ -33,6 +33,11 @@ class AudioGainManager : KoinComponent {
 		stateHolder.gainProcessor.ampValue = withoutReplayGain
 	}
 
+	/** Extra loudness for everything, in decibels, on top of ReplayGain and the preamp. */
+	fun setVolumeBoost(decibels: Float) {
+		stateHolder.gainProcessor.boostValue = decibels
+	}
+
 	fun setReplayGainMetadata(metadata: DomainReplayGain?) {
 		stateHolder.gainProcessor.setReplayGainMetadata(metadata)
 	}

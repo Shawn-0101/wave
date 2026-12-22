@@ -17,71 +17,51 @@ import paige.navic.util.decibelsToLinear
 import paige.navic.util.effectiveGain
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 
+/**
+ * Applies ReplayGain, the preamp and the volume boost. The gains are set on the main thread and read
+ * on the playback thread for every buffer, so a change is heard at once, without a flush.
+ */
 @UnstableApi
 class ExoAudioGainProcessor : BaseAudioProcessor() {
-	private companion object {
-		const val DEFAULT_GAIN_DB = 0f
-	}
-
 	private var replayGainMetadata: DomainReplayGain? = null
-	private var isReplayGainActive = false
 
-	private val finalVolume: Float
-		get() = (if (isReplayGainActive) volume + rgAmpValue else ampValue).decibelsToLinear()
+	/** Null while the playing song has no ReplayGain to apply. */
+	@Volatile
+	private var replayGain: Float? = null
 
-	// we should ONLY flush if the gain has changed, flushing needlessly will cause some "bits" of the music to skip
-	// flushing the stream is needed because otherwise the user might hear some crackling after changing values
-	private var volume = DEFAULT_GAIN_DB
-		set(value) {
-			if (field != value) flush(StreamMetadata.DEFAULT)
-			field = value
-		}
-
+	@Volatile
 	var rgAmpValue = 0f
-		set(value) {
-			if (field != value) flush(StreamMetadata.DEFAULT)
-			field = value
-		}
 
+	@Volatile
 	var ampValue = 0f
-		set(value) {
-			if (field != value) flush(StreamMetadata.DEFAULT)
-			field = value
-		}
+
+	@Volatile
+	var boostValue = 0f
+
+	private val targetGain: Float
+		get() = ((replayGain?.plus(rgAmpValue) ?: ampValue) + boostValue).decibelsToLinear()
+
+	private var limiter = GainLimiter(sampleRate = 48_000, gain = 1f)
+	private var frame = FloatArray(0)
 
 	fun applyGainMode(mode: ReplayGainMode) {
-		if (mode == ReplayGainMode.Off) {
-			resetGain()
-			return
-		}
-		val gain = replayGainMetadata?.effectiveGain(mode)
-		if (gain != null) {
-			isReplayGainActive = true
-			volume = gain
-		} else {
-			isReplayGainActive = false
-			volume = DEFAULT_GAIN_DB
-		}
+		if (mode == ReplayGainMode.Off) resetGain() else replayGain = replayGainMetadata?.effectiveGain(mode)
 	}
 
 	fun setReplayGainMetadata(metadata: DomainReplayGain?) {
 		replayGainMetadata = metadata
-		if (metadata == null) {
-			isReplayGainActive = false
-			volume = DEFAULT_GAIN_DB
-		}
+		if (metadata == null) replayGain = null
 	}
 
-	fun resetGain() {
-		replayGainMetadata = null
-		isReplayGainActive = false
-		volume = DEFAULT_GAIN_DB
-	}
+	fun resetGain() = setReplayGainMetadata(null)
 
-	override fun isActive(): Boolean {
-		return super.isActive() && (abs(finalVolume - 1.0f) > 0.0001f)
+	/** A processor for a second player that keeps the gain this one has now. */
+	fun copyWithCurrentGain() = ExoAudioGainProcessor().also {
+		it.replayGain = replayGain
+		it.rgAmpValue = rgAmpValue
+		it.ampValue = ampValue
+		it.boostValue = boostValue
 	}
 
 	override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -93,65 +73,57 @@ class ExoAudioGainProcessor : BaseAudioProcessor() {
 		throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
 	}
 
+	override fun onFlush(streamMetadata: StreamMetadata) {
+		if (inputAudioFormat == AudioProcessor.AudioFormat.NOT_SET) return
+		limiter = GainLimiter(inputAudioFormat.sampleRate, targetGain)
+		frame = FloatArray(inputAudioFormat.channelCount)
+	}
+
 	override fun queueInput(inputBuffer: ByteBuffer) {
-		val limit = inputBuffer.limit()
-		val outputBuffer = replaceOutputBuffer(limit - inputBuffer.position())
+		// The sink sends its shared empty buffer too, which can be this processor's own output buffer.
+		if (!inputBuffer.hasRemaining()) return
 
-		inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
-		outputBuffer.order(ByteOrder.LITTLE_ENDIAN)
-
-		val computedVolume = finalVolume
-
-		if (abs(computedVolume - 1.0f) < 0.0001f) {
-			outputBuffer.put(inputBuffer)
-			outputBuffer.flip()
+		val output = replaceOutputBuffer(inputBuffer.remaining())
+		val target = targetGain
+		if (limiter.isIdle(target)) {
+			output.put(inputBuffer)
+			output.flip()
 			return
 		}
 
+		inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+		output.order(ByteOrder.LITTLE_ENDIAN)
 		when (inputAudioFormat.encoding) {
-			C.ENCODING_PCM_16BIT -> {
-				val shortInput = inputBuffer.asShortBuffer()
-				val shortOutput = outputBuffer.asShortBuffer()
-				while (shortInput.hasRemaining()) {
-					val sample = shortInput.get()
-					val scaled = (sample * computedVolume)
-						.toInt()
-						.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-						.toShort()
-					shortOutput.put(scaled)
-				}
-				inputBuffer.position(inputBuffer.position() + shortInput.position() * 2)
-				outputBuffer.position(outputBuffer.position() + shortOutput.position() * 2)
-			}
-			C.ENCODING_PCM_32BIT -> {
-				val intInput = inputBuffer.asIntBuffer()
-				val intOutput = outputBuffer.asIntBuffer()
-				while (intInput.hasRemaining()) {
-					val sample = intInput.get()
-					val scaled = (sample * computedVolume)
-						.toLong()
-						.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
-						.toInt()
-					intOutput.put(scaled)
-				}
-				inputBuffer.position(inputBuffer.position() + intInput.position() * 4)
-				outputBuffer.position(outputBuffer.position() + intOutput.position() * 4)
-			}
-			C.ENCODING_PCM_FLOAT -> {
-				val floatInput = inputBuffer.asFloatBuffer()
-				val floatOutput = outputBuffer.asFloatBuffer()
-				while (floatInput.hasRemaining()) {
-					val sample = floatInput.get()
-					val scaled = sample * computedVolume
-					floatOutput.put(scaled)
-				}
-				inputBuffer.position(inputBuffer.position() + floatInput.position() * 4)
-				outputBuffer.position(outputBuffer.position() + floatOutput.position() * 4)
-			}
-			else -> {
-				throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
-			}
+			C.ENCODING_PCM_16BIT -> process(
+				inputBuffer, target,
+				read = { inputBuffer.getShort() / SHORT_SCALE },
+				write = { output.putShort((it * SHORT_SCALE).toInt().coerceIn(-32768, 32767).toShort()) }
+			)
+			C.ENCODING_PCM_32BIT -> process(
+				inputBuffer, target,
+				read = { inputBuffer.getInt() / INT_SCALE },
+				write = { output.putInt((it * INT_SCALE).toInt()) }
+			)
+			C.ENCODING_PCM_FLOAT -> process(
+				inputBuffer, target,
+				read = { inputBuffer.getFloat() },
+				write = { output.putFloat(it) }
+			)
+			else -> throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
 		}
-		outputBuffer.flip()
+		output.flip()
+	}
+
+	private inline fun process(input: ByteBuffer, target: Float, read: () -> Float, write: (Float) -> Unit) {
+		while (input.hasRemaining()) {
+			for (channel in frame.indices) frame[channel] = read()
+			limiter.process(frame, target)
+			for (sample in frame) write(sample)
+		}
+	}
+
+	private companion object {
+		const val SHORT_SCALE = 32768f
+		const val INT_SCALE = 2147483648f
 	}
 }

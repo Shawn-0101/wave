@@ -15,12 +15,12 @@ import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import kotlin.time.Clock
 
 class ScrobbleExoListener(
-    private val player: Player,
+    private var player: Player,
     val reachability: ReachabilityFlow,
     val syncManager: SyncManager,
     val sessionManager: SessionManager,
     val preferenceManager: PreferenceManager
-) : Player.Listener {
+) : DeckListener {
 	private var currentMediaId: String? = null
 	private var hasScrobbledCurrent = false
 	private var hasSentNowPlaying = false
@@ -29,8 +29,11 @@ class ScrobbleExoListener(
 	private var playingSince: Long? = null
 	private val scope = CoroutineScope(Dispatchers.IO)
 
-	init {
-		player.addListener(this)
+	/** Called while the old song still fades out: it counts as heard, and the new one starts to count. */
+	override fun onPlayerChanged(player: Player) {
+		checkProgress()
+		this.player = player
+		hasTransitioned(player.currentMediaItem)
 	}
 
 	/** Internet radio has a made-up id the server doesn't know; never scrobble it. */
@@ -89,7 +92,8 @@ class ScrobbleExoListener(
 					player.duration,
 					playedMs(),
 					preferenceManager.scrobblePercentage,
-					preferenceManager.minDurationToScrobble
+					preferenceManager.minDurationToScrobble,
+					preferenceManager.activeCrossfadeSeconds
 				) ?: break
 				delay(wait.coerceAtLeast(250))
 				checkProgress()
@@ -106,7 +110,7 @@ class ScrobbleExoListener(
 
 	private fun checkProgress() {
 		if (hasScrobbledCurrent) return
-		if (msUntilScrobble(player.duration, playedMs(), preferenceManager.scrobblePercentage, preferenceManager.minDurationToScrobble) == 0L) {
+		if (msUntilScrobble(player.duration, playedMs(), preferenceManager.scrobblePercentage, preferenceManager.minDurationToScrobble, preferenceManager.activeCrossfadeSeconds) == 0L) {
 			scrobbleSubmission(currentMediaId)
 			hasScrobbledCurrent = true
 		}
@@ -148,7 +152,6 @@ class ScrobbleExoListener(
 	}
 
 	fun release() {
-		player.removeListener(this)
 		// Only the tracker; scrobbles already in flight still finish (or get queued offline).
 		progressJob?.cancel()
 	}
@@ -156,10 +159,20 @@ class ScrobbleExoListener(
 
 /**
  * How long until a song has been listened to enough to scrobble: 0 when it has, null when it never
- * will (too short), and a short re-check while the duration is still unknown.
+ * will (too short), and a short re-check while the duration is still unknown. A crossfade moves on
+ * before the end, so the song counts at the latest when that starts.
  */
-internal fun msUntilScrobble(durationMs: Long, playedMs: Long, percent: Float, minSeconds: Float): Long? = when {
+internal fun msUntilScrobble(
+	durationMs: Long,
+	playedMs: Long,
+	percent: Float,
+	minSeconds: Float,
+	crossfadeSeconds: Int = 0
+): Long? = when {
 	durationMs <= 0 -> 2_000
 	durationMs < minSeconds * 1000 -> null
-	else -> ((durationMs * percent).toLong() - playedMs).coerceAtLeast(0)
+	else -> {
+		val latest = if (crossfadeSeconds > 0) durationMs - (crossfadeSeconds + 1) * 1000L else durationMs
+		(minOf((durationMs * percent).toLong(), latest) - playedMs).coerceAtLeast(0)
+	}
 }

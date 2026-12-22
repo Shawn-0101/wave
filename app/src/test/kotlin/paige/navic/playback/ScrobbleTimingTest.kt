@@ -16,5 +16,11 @@ class ScrobbleTimingTest {
 	fun tooShortNeverScrobbles() = assertNull(msUntilScrobble(20_000, 0, .5f, 30f))
 
 	@Test
+	fun countsBeforeACrossfadeMovesOn() = assertEquals(0L, msUntilScrobble(200_000, 191_000, 1f, 30f, crossfadeSeconds = 8))
+
+	@Test
+	fun crossfadeDoesNotDelayAnEarlierMark() = assertEquals(60_000L, msUntilScrobble(200_000, 40_000, .5f, 30f, crossfadeSeconds = 8))
+
+	@Test
 	fun unknownDurationChecksAgainSoon() = assertEquals(2_000L, msUntilScrobble(-1, 0, .5f, 30f))
 }

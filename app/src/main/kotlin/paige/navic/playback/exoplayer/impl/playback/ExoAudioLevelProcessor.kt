@@ -248,6 +248,10 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 	private var mono = FloatArray(0)
 	private var measuring = false
 
+	/** Only the deck that is on screen may write to the shared meter and scratch tape. */
+	@Volatile
+	var isLeading = false
+
 	override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
 		// Other encodings are rare here; skipping them keeps playback safe.
 		if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
@@ -255,7 +259,7 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 		) return AudioFormat.NOT_SET
 		follower = LevelFollower(inputAudioFormat.sampleRate)
 		spectrum = Spectrum(inputAudioFormat.sampleRate)
-		ScratchTape.configure(inputAudioFormat.sampleRate)
+		if (isLeading) ScratchTape.configure(inputAudioFormat.sampleRate)
 		return inputAudioFormat
 	}
 
@@ -263,9 +267,13 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 		val remaining = inputBuffer.remaining()
 		if (remaining == 0) return
 		// Levels, spectrum and the scratch tape only feed on-screen visuals; skip that work while the app is hidden.
-		val visible = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+		val visible = isLeading && ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 		if (visible) {
-			if (!measuring) onFlush() // start fresh rather than splice across the gap
+			if (!measuring) {
+				// start fresh rather than splice across the gap
+				ScratchTape.configure(inputAudioFormat.sampleRate)
+				onFlush()
+			}
 			measure(inputBuffer.duplicate().order(ByteOrder.nativeOrder()))
 		}
 		measuring = visible
@@ -299,6 +307,7 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 	override fun onFlush() {
 		follower?.reset()
 		spectrum?.reset()
+		if (!isLeading) return
 		AudioLevelMeter.clear()
 		ScratchTape.clear()
 	}
@@ -306,6 +315,6 @@ class ExoAudioLevelProcessor : BaseAudioProcessor() {
 	override fun onReset() {
 		follower = null
 		spectrum = null
-		AudioLevelMeter.clear()
+		if (isLeading) AudioLevelMeter.clear()
 	}
 }

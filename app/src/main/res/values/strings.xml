@@ -224,6 +224,11 @@
 	<string name="option_preamp_without_rg">Without ReplayGain tags</string>
 	<string name="option_preamp_tip">Setting either of the preamp options to a very high value might cause audio distortion.</string>
 	<string name="option_dynamic_replaygain_tip">Setting ReplayGain to Dynamic will use the album gain if an album is playing. Otherwise, the track gain will be used instead.</string>
+	<string name="title_volume">Volume</string>
+	<string name="option_volume_boost">Volume boost</string>
+	<string name="option_volume_boost_tip">Makes all music louder than the normal maximum of your phone. Loud parts are limited so that they do not crackle. Start low: high volume can damage your hearing and your speakers. Not available with audio offload.</string>
+	<string name="option_crossfade">Crossfade</string>
+	<string name="info_seconds">%1$d s</string>
 	<string name="option_gapless_playback">Gapless playback</string>
 	<string name="option_audio_offload">Audio offload</string>
 	<string name="option_live_status">Live status</string>

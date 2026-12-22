@@ -33,6 +33,7 @@ import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.model.settings.ReplayGainMode
+import paige.navic.playback.exoplayer.impl.playback.MAX_CROSSFADE_SECONDS
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.layout.NestedTopBar
@@ -46,6 +47,7 @@ import paige.navic.ui.screen.settings.component.SettingsSliderItem
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
 import kotlin.math.absoluteValue
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 @Composable
 fun AudioEffectsScreen() {
@@ -70,7 +72,39 @@ fun AudioEffectsScreen() {
 					.padding(horizontal = 16.dp),
 				verticalArrangement = Arrangement.spacedBy(SettingsGroupDefaults.GapBetweenGroups)
 			) {
+				SettingsGroup(title = { Text(stringResource(R.string.title_volume)) }) {
+					SettingsSliderItem(
+						content = { Text(stringResource(R.string.option_volume_boost)) },
+						trailingContent = { Text(preferenceManager.volumeBoost.decibelsToHuman()) },
+						enabled = !preferenceManager.audioOffload,
+						value = preferenceManager.volumeBoost,
+						valueRange = 0f..12f,
+						onValueChange = {
+							preferenceManager.volumeBoost = it.round(1)
+							audioGainManager.setVolumeBoost(preferenceManager.volumeBoost)
+						},
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 1)
+					)
+				}
+
+				InformationTip(stringResource(R.string.option_volume_boost_tip))
+
 				SettingsGroup(title = { Text(stringResource(R.string.title_playback)) }) {
+					SettingsSliderItem(
+						content = { Text(stringResource(R.string.option_crossfade)) },
+						trailingContent = {
+							Text(
+								if (preferenceManager.crossfadeSeconds == 0) stringResource(R.string.option_off)
+								else stringResource(R.string.info_seconds, preferenceManager.crossfadeSeconds)
+							)
+						},
+						enabled = !preferenceManager.audioOffload,
+						value = preferenceManager.crossfadeSeconds.toFloat(),
+						valueRange = 0f..MAX_CROSSFADE_SECONDS.toFloat(),
+						steps = MAX_CROSSFADE_SECONDS - 1,
+						onValueChange = { preferenceManager.crossfadeSeconds = it.roundToInt() },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 5)
+					)
 					SettingsNavItem(
 						onClick = dropUnlessResumed { backStack.add(Screen.Settings.Equalizer) },
 						content = { Text(stringResource(R.string.option_equalizer)) },
@@ -84,28 +118,28 @@ fun AudioEffectsScreen() {
 								)
 							)
 						},
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 3)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 5)
 					)
 					SettingsToggleItem(
 						checked = preferenceManager.floatOutputEnabled,
 						onCheckedChange = { preferenceManager.floatOutputEnabled = it },
 						content = { Text(stringResource(R.string.option_float_output)) },
 						supportingContent = { Text(stringResource(R.string.subtitle_float_output)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 5)
 					)
 					SettingsToggleItem(
 						checked = preferenceManager.gaplessPlayback,
 						onCheckedChange = { preferenceManager.gaplessPlayback = it },
 						content = { Text(stringResource(R.string.option_gapless_playback)) },
 						supportingContent = { Text(stringResource(R.string.subtitle_gapless_playback)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 5)
 					)
 					SettingsToggleItem(
 						checked = preferenceManager.audioOffload,
 						onCheckedChange = { preferenceManager.audioOffload = it },
 						content = { Text(stringResource(R.string.option_audio_offload)) },
 						supportingContent = { Text(stringResource(R.string.subtitle_audio_offload)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 4)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 4, count = 5)
 					)
 				}
 

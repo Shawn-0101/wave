@@ -607,6 +607,7 @@ class MediaPlayer(
 
 	private fun applyAudioGain() = audioGainManager.apply {
 		setAmplifierValues(preferenceManager.rgAmpGain, preferenceManager.ampGain)
+		setVolumeBoost(preferenceManager.volumeBoost)
 
 		if (preferenceManager.replayGainMode != ReplayGainMode.Off) {
 			val currentSong = _uiState.value.currentSong

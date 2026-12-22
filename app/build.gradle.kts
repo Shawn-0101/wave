@@ -41,8 +41,8 @@ android {
 		applicationId = "paige.navic.wave"
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
-		versionCode = 62
-		versionName = "v1.0.0-beta02"
+		versionCode = 63
+		versionName = "v1.0.0-beta03"
 		multiDexEnabled = true
 
 		ndk {

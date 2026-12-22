@@ -36,6 +36,8 @@ For Android, works offline, with no ads and no tracking.</p>
 - **A vinyl deck.** The cover becomes a record that turns with the song. Drag it to scratch.
 - **Visuals that move with the music.** Waves or a pulse in the background follow the sound, and the
   progress bar has flowing waves.
+- **Crossfade and volume boost.** Songs blend into each other, and quiet music can get louder than the
+  normal maximum of your phone.
 - **For You.** Recommendations, radio and playlists from [ListenBrainz](https://listenbrainz.org), matched
   to the songs that are already in your library.
 - **Standby.** Turn the phone on its side and it becomes a clean music display.
@@ -64,7 +66,7 @@ For Android, works offline, with no ads and no tracking.</p>
 <p align="center"><img src="docs/images/standby.webp" alt="Standby mode in landscape"><br><sub>Standby mode, with the phone on its side</sub></p>
 
 - **Lyrics**: several lyric sources, and lines that follow the song
-- **Sound**: equaliser, ReplayGain and transcoding\*
+- **Sound**: crossfade, volume boost, equaliser, ReplayGain and transcoding\*
 - **Offline**: download songs, albums or your full library, to the phone or an SD card
 - **Playlists and radio**: make and edit playlists, and play internet radio stations
 - **Everywhere**: home screen widgets, lock screen controls and Android Auto

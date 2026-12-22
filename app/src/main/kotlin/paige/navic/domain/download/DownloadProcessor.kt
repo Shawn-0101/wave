@@ -8,6 +8,7 @@ package paige.navic.domain.download
 
 import dev.zt64.subsonic.api.model.SubsonicException
 import dev.zt64.subsonic.api.model.SubsonicResponse
+import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.ServerResponseException
@@ -37,8 +38,7 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.repository.LyricsRepository
 import paige.navic.util.Logger
-import paige.navic.util.network.NavicDnsResolver
-import paige.navic.util.network.createHttpClientWithPreferences
+import paige.navic.util.network.AppHttp
 
 class DownloadCancelledException : Exception("Download was cancelled")
 
@@ -51,46 +51,52 @@ class DownloadProcessor(
 	private val lyricDao: LyricDao,
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
-	dnsResolver: NavicDnsResolver
+	private val appHttp: AppHttp
 ) {
-	private val client = createHttpClientWithPreferences(preferenceManager, dnsResolver).apply {
-		config {
-			HttpResponseValidator {
-				validateResponse { response ->
-					when (response.status.value) {
-						in 400..499 -> throw ClientRequestException(
-							response,
-							cachedResponseText = response.bodyAsText()
-						)
+	private var checked: Pair<HttpClient, HttpClient>? = null
 
-						in 500..599 -> throw ServerResponseException(
-							response,
-							cachedResponseText = response.bodyAsText()
-						)
-					}
+	/** The app's current server client, with error responses turned into exceptions. */
+	private val client: HttpClient
+		@Synchronized get() {
+			val base = appHttp.serverKtor()
+			checked?.let { (b, c) -> if (b === base) return c }
+			return base.config {
+				HttpResponseValidator {
+					validateResponse { response ->
+						when (response.status.value) {
+							in 400..499 -> throw ClientRequestException(
+								response,
+								cachedResponseText = response.bodyAsText()
+							)
 
-					val contentType = response.headers["content-type"]
+							in 500..599 -> throw ServerResponseException(
+								response,
+								cachedResponseText = response.bodyAsText()
+							)
+						}
 
-					if (contentType == ContentType.Application.Json.contentType) {
-						try {
-							val subsonicResponse =
-								Json.decodeFromString<SubsonicResponse<Any>>(response.bodyAsText())
+						val contentType = response.headers[HttpHeaders.ContentType]?.let(ContentType::parse)
 
-							if (subsonicResponse is SubsonicResponse.Error) {
-								throw SubsonicException(
-									subsonicResponse.error.message,
-									subsonicResponse.error.code
-								)
+						if (contentType?.match(ContentType.Application.Json) == true) {
+							try {
+								val subsonicResponse =
+									Json.decodeFromString<SubsonicResponse<Any>>(response.bodyAsText())
+
+								if (subsonicResponse is SubsonicResponse.Error) {
+									throw SubsonicException(
+										subsonicResponse.error.message,
+										subsonicResponse.error.code
+									)
+								}
+							} catch (e: Exception) {
+								if (e is SubsonicException) throw e
+								// probably not our business, let something else handle the exception
 							}
-						} catch (e: Exception) {
-							if (e is SubsonicException) throw e
-							// probably not our business, let something else handle the exception
 						}
 					}
 				}
-			}
+			}.also { checked = base to it }
 		}
-	}
 
 	suspend fun download(songId: String, onProgress: (suspend (Float) -> Unit)? = null) {
 		requireQueued(songId)

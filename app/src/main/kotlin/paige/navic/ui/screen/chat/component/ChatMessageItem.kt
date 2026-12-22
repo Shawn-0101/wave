@@ -17,12 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import dev.zt64.subsonic.api.model.ChatMessage
 import org.koin.compose.koinInject
-import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.SessionManager
 import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
 
@@ -34,15 +31,10 @@ fun ChatMessageItem(
 
 	val imageLoader = koinInject<ImageLoader>()
 	val sessionManager = koinInject<SessionManager>()
-	val preferenceManager = koinInject<PreferenceManager>()
 
-	val avatarModel = remember(message.username, preferenceManager.customHeaders) {
-		val networkHeaders = NetworkHeaders.Builder().apply {
-			preferenceManager.customHeadersMap().forEach { (key, value) -> add(key, value) }
-		}.build()
+	val avatarModel = remember(message.username) {
 		ImageRequest.Builder(coilPlatformContext)
 			.data(sessionManager.api.getAvatarUrl(username = message.username, auth = true))
-			.httpHeaders(networkHeaders)
 			.build()
 	}
 

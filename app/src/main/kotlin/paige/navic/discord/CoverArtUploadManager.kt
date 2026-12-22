@@ -21,21 +21,17 @@ import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.settings.CoverArtHost
 import paige.navic.util.Logger
-import paige.navic.util.network.NavicDnsResolver
-import paige.navic.util.network.createHttpClient
+import paige.navic.util.network.AppHttp
 import kotlin.time.Duration.Companion.seconds
 
 class CoverArtUploadManager(
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
 	private val settings: Settings,
-	dnsResolver: NavicDnsResolver
+	private val appHttp: AppHttp
 ) {
-	// third-party upload hosts: never covered by "Ignore SSL certificates"
-	private val client = createHttpClient(
-		proxyUrl = preferenceManager.proxyUrl,
-		dnsResolver = dnsResolver
-	)
+	// third-party upload hosts: proxy only, no server headers or ignored certificates
+	private val client get() = appHttp.publicKtor()
 	private val mutex = Mutex()
 	private val json = Json { ignoreUnknownKeys = true }
 

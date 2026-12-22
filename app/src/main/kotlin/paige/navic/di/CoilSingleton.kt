@@ -10,29 +10,27 @@ import android.content.Context
 import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.Uri
-import coil3.fetch.Fetcher
-import coil3.request.Options
 import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.fetch.Fetcher
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
+import coil3.request.Options
 import coil3.request.crossfade
 import coil3.serviceLoaderEnabled
 import coil3.size.Dimension
-import paige.navic.domain.manager.runtime.PreferenceManager
+import io.ktor.client.HttpClient
 import paige.navic.domain.manager.runtime.StorageManager
-import paige.navic.util.network.NavicDnsResolver
-import paige.navic.util.network.createHttpClientWithPreferences
+import paige.navic.util.network.AppHttp
 import kotlin.math.abs
 
 class CoilSingleton(
 	private val context: Context,
-	private val preferenceManager: PreferenceManager,
-	private val dnsResolver: NavicDnsResolver,
+	private val appHttp: AppHttp,
 	private val storageManager: StorageManager
 ) {
 	private var sharedDiskCache: DiskCache? = null
@@ -40,23 +38,18 @@ class CoilSingleton(
 
 	private val networkFetcher = PreferenceAwareFetcherFactory()
 
-	/** Rebuilds the HTTP client when proxy, SSL or header settings change, so covers follow them without a restart. */
+	/** Follows the app's current HTTP client, so covers use new proxy or SSL settings without a restart. */
 	private inner class PreferenceAwareFetcherFactory : Fetcher.Factory<Uri> {
-		private var key: Any? = null
+		private var client: HttpClient? = null
 		private var delegate: Fetcher.Factory<Uri>? = null
 
 		@OptIn(ExperimentalCoilApi::class)
 		@Synchronized
 		private fun current(): Fetcher.Factory<Uri> {
-			val newKey = listOf(
-				preferenceManager.proxyUrl,
-				preferenceManager.dangerousSslNoopEnabled,
-				preferenceManager.customHeadersMap()
-			)
-			if (newKey != key || delegate == null) {
-				// shortcut: the old client is left to the GC rather than closed, as requests may still use it
-				delegate = KtorNetworkFetcherFactory(createHttpClientWithPreferences(preferenceManager, dnsResolver))
-				key = newKey
+			val current = appHttp.serverKtor()
+			if (current !== client || delegate == null) {
+				delegate = KtorNetworkFetcherFactory(current)
+				client = current
 			}
 			return delegate!!
 		}

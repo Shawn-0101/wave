@@ -19,18 +19,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import paige.navic.domain.manager.session.SessionState
-import paige.navic.ui.util.AddressUtil
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -38,12 +33,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.SessionState
 import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.layout.NestedTopBar
@@ -52,7 +51,8 @@ import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 import paige.navic.ui.screen.settings.component.SettingsNavItem
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
-import paige.navic.util.network.PROXY_URL_REGEX
+import paige.navic.ui.util.AddressUtil
+import paige.navic.util.network.proxyOf
 
 @Composable
 fun SettingsConnectionOptionsScreen() {
@@ -105,12 +105,12 @@ fun SettingsConnectionOptionsScreen() {
 	}
 	val proxyUrlHasErrors by remember {
 		derivedStateOf {
-			proxyUrlField.isNotBlank() && !PROXY_URL_REGEX.matches(proxyUrlField)
+			proxyUrlField.isNotBlank() && proxyOf(proxyUrlField) == null
 		}
 	}
 	val updateProxyUrl: (String) -> Unit = { url ->
 		proxyUrlField = url
-		if (PROXY_URL_REGEX.matches(proxyUrlField) || proxyUrlField.isBlank()) {
+		if (proxyOf(proxyUrlField) != null || proxyUrlField.isBlank()) {
 			preferenceManager.proxyUrl = url
 			networkDirty = true
 		}

@@ -23,13 +23,13 @@ import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.runtime.StorageManager
-import paige.navic.domain.manager.session.connectivity.ConnectivityManager
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.LoginManager
 import paige.navic.domain.manager.session.NavidromeSession
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
+import paige.navic.domain.manager.session.connectivity.ConnectivityManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.ui.AppIconManager
 import paige.navic.domain.manager.ui.LinkManager
 import paige.navic.domain.manager.ui.LogManager
@@ -39,9 +39,7 @@ import paige.navic.domain.sync.SyncActionProcessor
 import paige.navic.domain.sync.SyncCoordinator
 import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.NavicDataSourceFactory
-import paige.navic.util.network.NavicDnsResolver
-import paige.navic.util.network.createOkHttpClient
-import paige.navic.util.network.getProxyUrlOrNull
+import paige.navic.util.network.AppHttp
 
 val managerModule = module {
 	singleOf(::AppIconManager)
@@ -71,20 +69,12 @@ val managerModule = module {
 		SyncManager(get(), get(), get(), get(), get())
 	}
 	single<() -> DataSource.Factory> {
-		val preferenceManager: PreferenceManager = get()
-		val dnsResolver = get<NavicDnsResolver>()
+		val appHttp: AppHttp = get()
 
 		@OptIn(UnstableApi::class)
 		val provider: () -> DataSource.Factory = {
 			// TODO: figure out why KtorDataSource causes #650
-			OkHttpDataSource.Factory(
-				createOkHttpClient(
-					proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull(),
-					trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-					dnsResolver,
-					customHeaders = preferenceManager.customHeadersMap()
-				)
-			).setDefaultRequestProperties(
+			OkHttpDataSource.Factory(appHttp.serverClient()).setDefaultRequestProperties(
 				mapOf(
 					IcyHeaders.REQUEST_HEADER_ENABLE_METADATA_NAME to
 						IcyHeaders.REQUEST_HEADER_ENABLE_METADATA_VALUE

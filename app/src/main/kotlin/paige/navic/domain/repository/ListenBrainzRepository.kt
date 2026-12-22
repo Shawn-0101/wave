@@ -6,9 +6,6 @@
 
 package paige.navic.domain.repository
 
-import java.net.URLEncoder
-import paige.navic.domain.manager.session.SessionManager
-import dev.zt64.subsonic.api.model.AlbumListType as ApiAlbumListType
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
 import io.ktor.client.HttpClient
@@ -40,16 +37,16 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import paige.navic.database.dao.SongDao
-import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.NavidromeSession
+import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.util.getEncryptedString
 import paige.navic.util.insertEncryptedString
-import paige.navic.util.network.NavicDnsResolver
-import paige.navic.util.network.createHttpClient
-import paige.navic.util.network.getProxyUrlOrNull
+import paige.navic.util.network.AppHttp
+import java.net.URLEncoder
 import java.text.Normalizer
 import kotlin.time.Duration.Companion.seconds
+import dev.zt64.subsonic.api.model.AlbumListType as ApiAlbumListType
 
 data class RecommendedTrack(
 	val title: String,
@@ -213,21 +210,11 @@ class ListenBrainzRepository(
 	private val settings: Settings,
 	private val navidrome: NavidromeSession,
 	private val sessionManager: SessionManager,
-	private val preferenceManager: PreferenceManager,
-	private val dnsResolver: NavicDnsResolver,
+	private val appHttp: AppHttp,
 	private val searchRepository: SearchRepository,
 	private val songDao: SongDao
 ) {
-	// No custom headers here: those are meant for the music server, not a third party.
-	// Rebuilt when the proxy setting changes. The old client is left open: a request may still use it.
-	private var client: Pair<String, HttpClient>? = null
-	private val listenBrainz: HttpClient
-		@Synchronized get() {
-			val proxy = preferenceManager.proxyUrl
-			client?.let { (clientProxy, existing) -> if (clientProxy == proxy) return existing }
-			return createHttpClient(proxyUrl = proxy.getProxyUrlOrNull(), dnsResolver = dnsResolver)
-				.also { client = proxy to it }
-		}
+	private val listenBrainz: HttpClient get() = appHttp.publicKtor()
 
 	var user: String
 		get() = settings.getString("listenBrainzUser", "")
@@ -263,10 +250,8 @@ class ListenBrainzRepository(
 	suspend fun unlink(serverToo: Boolean = true): Boolean {
 		if (serverToo) {
 			val unlinked = attempt {
-				navidrome.use { client, base, auth ->
-					val status = client.delete("$base/api/listenbrainz/link") {
-						header(NavidromeSession.AUTH_HEADER, auth)
-					}.status
+				navidrome.use { client, base ->
+					val status = client.delete("$base/api/listenbrainz/link").status
 					// 404: the server has no ListenBrainz support, so there is nothing to stop.
 					status.isSuccess() || status == HttpStatusCode.NotFound
 				}
@@ -281,10 +266,8 @@ class ListenBrainzRepository(
 
 	/** Whether the music server is forwarding scrobbles, or null if it could not be asked. */
 	suspend fun isServerLinked(): Boolean? = runCatching {
-		navidrome.use { client, base, auth ->
-			val response = client.get("$base/api/listenbrainz/link") {
-				header(NavidromeSession.AUTH_HEADER, auth)
-			}
+		navidrome.use { client, base ->
+			val response = client.get("$base/api/listenbrainz/link")
 			Json.parseToJsonElement(response.bodyAsText()).jsonObject["status"]
 				?.jsonPrimitive?.booleanOrNull
 		}
@@ -406,9 +389,8 @@ class ListenBrainzRepository(
 	}
 
 	private suspend fun linkServer(newToken: String): Boolean = attempt {
-		navidrome.use { client, base, auth ->
+		navidrome.use { client, base ->
 			client.put("$base/api/listenbrainz/link") {
-				header(NavidromeSession.AUTH_HEADER, auth)
 				contentType(ContentType.Application.Json)
 				setBody(buildJsonObject { put("token", newToken) }.toString())
 			}.status.isSuccess()

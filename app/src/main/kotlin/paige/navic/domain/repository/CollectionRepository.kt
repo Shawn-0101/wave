@@ -10,22 +10,25 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.content.ByteArrayContent
+import io.ktor.http.encodeURLPathPart
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.Buffer
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
-import io.ktor.client.request.forms.formData
-import io.ktor.client.request.forms.submitFormWithBinaryData
-import io.ktor.client.request.header
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
-import io.ktor.http.encodeURLPathPart
-import io.ktor.http.isSuccess
 import paige.navic.domain.manager.session.NavidromeSession
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainAlbum
@@ -133,21 +136,15 @@ class CollectionRepository(
 	}
 
 	suspend fun setPlaylistImage(playlistId: String, jpeg: ByteArray) {
-		navidrome.use { client, base, auth ->
-			val response = client.submitFormWithBinaryData(
-				url = "$base/api/playlist/${playlistId.encodeURLPathPart()}/image",
-				formData = formData {
-					append(
-						"image",
-						jpeg,
-						Headers.build {
-							append(HttpHeaders.ContentType, "image/jpeg")
-							append(HttpHeaders.ContentDisposition, "filename=\"cover.jpg\"")
-						}
-					)
-				}
-			) {
-				header(NavidromeSession.AUTH_HEADER, auth)
+		// a byte body, not a stream: a request renewed after a 401 must be able to send it again
+		val form = MultipartBody.Builder()
+			.setType(MultipartBody.FORM)
+			.addFormDataPart("image", "cover.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
+			.build()
+		val body = Buffer().also(form::writeTo).readByteArray()
+		navidrome.use { client, base ->
+			val response = client.post("$base/api/playlist/${playlistId.encodeURLPathPart()}/image") {
+				setBody(ByteArrayContent(body, ContentType.parse(form.contentType().toString())))
 			}
 			check(response.status.isSuccess()) { "Image upload returned ${response.status.value}" }
 		}

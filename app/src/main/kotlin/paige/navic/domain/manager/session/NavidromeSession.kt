@@ -7,114 +7,126 @@
 package paige.navic.domain.manager.session
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.http.isSuccess
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.Authenticator
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import paige.navic.domain.manager.runtime.PreferenceManager
-import paige.navic.util.network.AlternateProbe
-import paige.navic.util.network.NavicDnsResolver
+import okhttp3.Route
+import paige.navic.util.network.AppHttp
+import paige.navic.util.network.ServerAccount
 import paige.navic.util.network.buildKtorEngine
-import paige.navic.util.network.buildOkHttpConfig
 import paige.navic.util.network.isLocalOrPrivate
 import java.io.IOException
 import java.net.Proxy
 
-/** Access to Navidrome's own API, for features the Subsonic client does not cover. */
-class NavidromeSession(
-	private val sessionManager: SessionManager,
-	private val preferenceManager: PreferenceManager,
-	private val dnsResolver: NavicDnsResolver
-) {
-	private val loginLock = Mutex()
+/**
+ * Access to Navidrome's own API, for features the Subsonic client does not cover. Callers never
+ * see the login token: it is added per request, reused while the server accepts it, and renewed
+ * once for a request the server rejects with 401.
+ */
+class NavidromeSession(private val appHttp: AppHttp) {
+	private class Token(val account: Triple<HttpUrl, String, String>, val jwt: String)
+
+	private val lock = Any()
 	@Volatile
-	private var token: String? = null
-	private var tokenAccount = ""
-	private var tokenTime = 0L
+	private var token: Token? = null
 
-	/**
-	 * Runs [block] with the client, the server's base URL and the auth header value. The login
-	 * token is reused for [TOKEN_MILLIS], so the password is sent once, not on every call.
-	 */
-	suspend fun <T> use(block: suspend (HttpClient, String, String) -> T): T {
-		val base = sessionManager.instanceUrl.trimEnd('/')
-		var rejected = false
-		val client = HttpClient(
-			buildKtorEngine(
-				buildOkHttpConfig(
-					preferenceManager.proxyUrl,
-					preferenceManager.dangerousSslNoopEnabled,
-					dnsResolver,
-					preferenceManager.customHeadersMap()
-				)
-					.addInterceptor { chain ->
-						chain.proceed(chain.request()).also { if (it.code == 401) rejected = true }
-					}
-					.addNetworkInterceptor(::requireSafeTransport)
-					.build()
-			)
-		)
-		return try {
-			val (used, wasCached) = token(client, base)
-			rejected = false
-			val result = block(client, base, "Bearer $used")
-			if (!rejected) return result
-			// an expired or revoked token: drop it, and repeat once with a new login if it was a cached one
-			loginLock.withLock { if (token == used) token = null }
-			if (wasCached) block(client, base, "Bearer ${token(client, base).first}") else result
-		} finally {
-			client.close()
+	private class Clients(val base: OkHttpClient, val login: OkHttpClient, val api: HttpClient)
+
+	private var clients: Clients? = null
+
+	/** Runs [block] with the client and the server's base URL. */
+	suspend fun <T> use(block: suspend (HttpClient, String) -> T): T {
+		val account = appHttp.account ?: throw IOException("Signed out")
+		return block(clients().api, account.server.toString().trimEnd('/'))
+	}
+
+	// shortcut: replaced clients are left to the GC, not closed, as requests may still use them
+	@Synchronized
+	private fun clients(): Clients {
+		val base = appHttp.serverClient()
+		clients?.takeIf { it.base === base }?.let { return it }
+		// no redirects: a redirect to another host would carry the token, or the password
+		val login = base.newBuilder()
+			.followRedirects(false)
+			.followSslRedirects(false)
+			.addNetworkInterceptor(::requireSafeTransport)
+			.build()
+		val api = login.newBuilder().addInterceptor(auth).authenticator(auth).build()
+		return Clients(base, login, HttpClient(buildKtorEngine(api)) { followRedirects = false })
+			.also { clients = it }
+	}
+
+	private val auth = object : Interceptor, Authenticator {
+		override fun intercept(chain: Interceptor.Chain): Response {
+			val account = appHttp.account ?: throw IOException("Signed out")
+			val request = chain.request()
+			if (!account.owns(request.url.host)) throw IOException("Not the signed-in server")
+			val used = valid(account, rejected = null)
+			val response = chain.proceed(request.withToken(used))
+			// Navidrome renews the token on use; keep the newest one
+			response.header(AUTH_HEADER)?.removePrefix("Bearer ")?.takeIf { it.isNotBlank() }?.let { fresh ->
+				synchronized(lock) { if (token === used) token = Token(used.account, fresh) }
+			}
+			return response
+		}
+
+		override fun authenticate(route: Route?, response: Response): Request? {
+			if (response.priorResponse != null) return null
+			val used = response.request.tag(Token::class.java) ?: return null
+			val account = appHttp.account?.takeIf { it.identity() == used.account } ?: return null
+			return response.request.withToken(valid(account, rejected = used))
 		}
 	}
 
-	/** The login token, and whether it came from the cache. */
-	private suspend fun token(client: HttpClient, base: String): Pair<String, Boolean> = loginLock.withLock {
-		val account = "$base\n${sessionManager.username}\n${sessionManager.password}"
-		token?.let {
-			if (account == tokenAccount && System.currentTimeMillis() - tokenTime < TOKEN_MILLIS) return it to true
-		}
-		val response = client.post("$base/auth/login") {
-			contentType(ContentType.Application.Json)
-			setBody(
-				buildJsonObject {
-					put("username", sessionManager.username)
-					put("password", sessionManager.password)
-				}.toString()
-			)
-		}
-		check(response.status.isSuccess()) { "Server login returned ${response.status.value}" }
-		val newToken = Json.parseToJsonElement(response.bodyAsText()).jsonObject["token"]
-			?.jsonPrimitive?.contentOrNull
-			?: error("Server login returned no token")
-		token = newToken
-		tokenAccount = account
-		tokenTime = System.currentTimeMillis()
-		newToken to false
+	/** The cached token for [account], or a new login when there is none or it is [rejected]. */
+	private fun valid(account: ServerAccount, rejected: Token?): Token = synchronized(lock) {
+		token?.takeIf { it.account == account.identity() && it !== rejected }
+			?: Token(account.identity(), login(account)).also { token = it }
 	}
 
-	companion object {
+	private fun login(account: ServerAccount): String {
+		val body = buildJsonObject {
+			put("username", account.username)
+			put("password", account.password)
+		}.toString().toRequestBody(JSON)
+		val url = account.server.newBuilder().addPathSegments("auth/login").build()
+		clients().login.newCall(Request.Builder().url(url).post(body).build()).execute().use { response ->
+			if (!response.isSuccessful) throw IOException("Server login returned ${response.code}")
+			return Json.parseToJsonElement(response.body.string()).jsonObject["token"]
+				?.jsonPrimitive?.contentOrNull
+				?: throw IOException("Server login returned no token")
+		}
+	}
+
+	private fun Request.withToken(token: Token) = newBuilder()
+		.header(AUTH_HEADER, "Bearer ${token.jwt}")
+		.tag(Token::class.java, token)
+		.build()
+
+	private fun ServerAccount.identity() = Triple(server, username, password)
+
+	private companion object {
 		const val AUTH_HEADER = "X-ND-Authorization"
-		private const val TOKEN_MILLIS = 30 * 60 * 1000L
+		val JSON = "application/json".toMediaType()
 
 		/**
 		 * The password and token must never cross the internet unencrypted: plain http is
 		 * allowed only on a direct connection to a local or private address.
 		 */
-		private fun requireSafeTransport(chain: Interceptor.Chain): Response {
+		fun requireSafeTransport(chain: Interceptor.Chain): Response {
 			val request = chain.request()
-			if (!request.isHttps && request.tag(AlternateProbe::class.java) == null) {
+			if (!request.isHttps) {
 				val route = chain.connection()?.route()
 				val address = route?.socketAddress?.address
 				val direct = route?.proxy?.type() == Proxy.Type.DIRECT

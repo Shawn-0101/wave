@@ -15,19 +15,20 @@ import dev.zt64.subsonic.api.model.User
 import dev.zt64.subsonic.client.SubsonicAuth
 import dev.zt64.subsonic.client.SubsonicClient
 import io.ktor.client.plugins.UserAgent
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.client.request.header
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.NetworkStatus
@@ -36,10 +37,11 @@ import paige.navic.util.Logger
 import paige.navic.util.TTLLruCache
 import paige.navic.util.getEncryptedString
 import paige.navic.util.insertEncryptedString
-import paige.navic.util.network.NavicDnsResolver
+import paige.navic.util.network.AppHttp
+import paige.navic.util.network.ServerAccount
 import paige.navic.util.network.buildKtorEngine
-import paige.navic.util.network.createOkHttpClient
-import paige.navic.util.network.getProxyUrlOrNull
+import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.DurationUnit
 
@@ -56,7 +58,7 @@ sealed interface SessionState {
 class SessionManager(
 	private val settings: Settings,
 	private val preferenceManager: PreferenceManager,
-	private val dnsResolver: NavicDnsResolver,
+	private val appHttp: AppHttp,
 	private val connectivityManager: ConnectivityManager
 ) {
 	val ttlLruCache = TTLLruCache<String, String>(
@@ -67,6 +69,8 @@ class SessionManager(
 	private companion object {
 		const val TAG = "SessionManager"
 		const val USER_AGENT = "Navic"
+		const val ACCOUNT_ID = "queueAccountId"
+		const val SIGNED_OUT_USER = "signedOutUser"
 	}
 
 	private val hasStoredCredentials: Boolean
@@ -97,6 +101,17 @@ class SessionManager(
 			settings.insertEncryptedString("password", value)
 		}
 
+	/**
+	 * Ties queued offline changes to this sign-in. It survives restarts, address changes and a
+	 * sign-out forced by a changed password; a logout or another account ends it, so the next
+	 * account never sends the last one's changes.
+	 */
+	val accountId: String?
+		@Synchronized get() {
+			if (!hasStoredCredentials) return null
+			return settings.getStringOrNull(ACCOUNT_ID) ?: UUID.randomUUID().toString().also { settings[ACCOUNT_ID] = it }
+		}
+
 	var instanceUrl: String
 		get() = settings.getString("instanceUrl", "")
 		private set(value) {
@@ -111,6 +126,7 @@ class SessionManager(
 		private set
 
 	init {
+		publishAccount()
 		if (hasStoredCredentials) {
 			scope.launch {
 				try {
@@ -118,7 +134,8 @@ class SessionManager(
 				} catch (e: SubsonicException) {
 					if (e.code == SubsonicErrorCode.WRONG_USERNAME_OR_PASSWORD) {
 						Logger.e(TAG, "Credentials invalid, logging out", e)
-						logout()
+						settings[SIGNED_OUT_USER] = username
+						signOut()
 					} else {
 						Logger.w(TAG, "SubsonicException during restoration: $e")
 						_state.value = SessionState.Authenticated(currentUser = null, serverInfo = null)
@@ -132,13 +149,17 @@ class SessionManager(
 				}
 			}
 		}
+		signInOnReconnect()
 	}
 
-	init {
+	@OptIn(FlowPreview::class)
+	private fun signInOnReconnect() {
 		// an offline start leaves currentUser null (no sharing, no server info) until we sign in again
 		scope.launch {
 			connectivityManager.status
-				.filter { it is NetworkStatus.NetworkAvailable }
+				// with a VPN the network stays the same and only its capabilities change
+				.filter { it is NetworkStatus.NetworkAvailable || it is NetworkStatus.NetworkCapsChanged }
+				.debounce(300.milliseconds)
 				.collect {
 					val state = _state.value
 					if (state !is SessionState.Authenticated || state.currentUser != null || !hasStoredCredentials) {
@@ -170,23 +191,26 @@ class SessionManager(
 			install(UserAgent) {
 				agent = USER_AGENT
 			}
-
-			val customHeaders = preferenceManager.customHeadersMap()
-			if (customHeaders.isNotEmpty()) {
-				defaultRequest {
-					customHeaders.forEach { (key, value) -> header(key, value) }
-				}
-			}
 		},
 		engine = buildKtorEngine(
-			createOkHttpClient(
-				proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull(),
-				trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-				dnsResolver,
-				pendingServerUrl = instanceUrl
+			// an address that is not saved yet must answer itself, not through an alternate
+			ServerAccount.of(
+				instanceUrl, username, password,
+				if (instanceUrl == this.instanceUrl) preferenceManager.alternateServerAddresses else emptyList()
 			)
+				?.let(appHttp::serverClient)
+				?: appHttp.publicClient()
 		)
 	)
+
+	/** Tells the HTTP clients which server the server-only settings apply to, in one step. */
+	private fun publishAccount() {
+		appHttp.account = if (hasStoredCredentials) {
+			ServerAccount.of(instanceUrl, username, password, preferenceManager.alternateServerAddresses)
+		} else {
+			null
+		}
+	}
 
 	@Throws(SubsonicException::class)
 	suspend fun login(
@@ -207,11 +231,15 @@ class SessionManager(
 		_supportsTranscoding.value = extensions.any { it.name == "transcoding" }
 		settings["supportsTranscoding"] = _supportsTranscoding.value
 
+		settings.getStringOrNull(SIGNED_OUT_USER)?.let { previous ->
+			val sameHost = instanceUrl.toHttpUrlOrNull()?.host == this.instanceUrl.toHttpUrlOrNull()?.host
+			if (!sameHost || !username.equals(previous, ignoreCase = true)) endAccount()
+			settings.remove(SIGNED_OUT_USER)
+		}
 		this.instanceUrl = instanceUrl
 		this.username = username
 		this.password = password
-
-		api = client
+		refreshClient()
 		_state.value = SessionState.Authenticated(
 			currentUser = user,
 			serverInfo = pingResult
@@ -219,15 +247,29 @@ class SessionManager(
 	}
 
 	fun logout() {
+		endAccount()
+		settings.remove(SIGNED_OUT_USER)
+		signOut()
+	}
+
+	/** Drops what belongs to one account: its queue id, and alternates no other account may be sent to. */
+	private fun endAccount() {
+		settings.remove(ACCOUNT_ID)
+		preferenceManager.alternateServerAddresses = emptyList()
+	}
+
+	private fun signOut() {
 		settings["username"] = null
 		settings.remove("password")
 		_supportsTranscoding.value = false
 		settings["supportsTranscoding"] = false
 		ttlLruCache.clear()
+		publishAccount()
 		_state.value = SessionState.Unauthenticated
 	}
 
 	fun refreshClient() {
+		publishAccount()
 		api = createClient(
 			instanceUrl = instanceUrl,
 			username = username,

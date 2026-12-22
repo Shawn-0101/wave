@@ -22,6 +22,7 @@ import paige.navic.ui.screen.artist.viewmodel.ArtistDetailViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistListViewModel
 import paige.navic.ui.screen.chat.viewmodel.ChatViewModel
 import paige.navic.ui.screen.collection.viewmodel.CollectionDetailViewModel
+import paige.navic.ui.screen.foryou.ForYouViewModel
 import paige.navic.ui.screen.genre.viewmodel.GenreListViewModel
 import paige.navic.ui.screen.lyrics.viewmodel.LyricsScreenViewModel
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel
@@ -42,9 +43,8 @@ import paige.navic.ui.screen.share.viewmodel.ShareListViewModel
 import paige.navic.ui.screen.song.viewmodel.SongDetailViewModel
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
 import paige.navic.ui.screen.stats.viewmodel.StatisticsViewModel
-import paige.navic.ui.screen.foryou.ForYouViewModel
 import paige.navic.ui.viewmodel.RootViewModel
-import paige.navic.util.network.NavicDnsResolver
+import paige.navic.util.network.AppHttp
 
 val viewModelModule = module {
 	single<MediaPlayer> {
@@ -62,13 +62,7 @@ val viewModelModule = module {
 			connectivityManager = get()
 		)
 	}
-	single<NavicDnsResolver> {
-		NavicDnsResolver(
-			preferenceManager = get(),
-			settings = get(),
-			connectivityManager = get()
-		)
-	}
+	single { AppHttp(context = get(), preferenceManager = get()) }
 
 	viewModel { (artistId: String) ->
 		ArtistDetailViewModel(

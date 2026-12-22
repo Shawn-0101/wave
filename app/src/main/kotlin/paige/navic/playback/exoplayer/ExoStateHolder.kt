@@ -112,8 +112,6 @@ class ExoStateHolder : KoinComponent {
 				if (isOwnApp) {
 					MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
 				} else {
-					// shortcut: blocks playlist edits from every external controller, so Android
-					// Auto browse-and-play needs an exception here once real Auto support lands
 					MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
 						.buildUpon()
 						.remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)

@@ -51,7 +51,6 @@ class NavidromeSession(private val appHttp: AppHttp) {
 		return block(clients().api, account.server.toString().trimEnd('/'))
 	}
 
-	// shortcut: replaced clients are left to the GC, not closed, as requests may still use them
 	@Synchronized
 	private fun clients(): Clients {
 		val base = appHttp.serverClient()

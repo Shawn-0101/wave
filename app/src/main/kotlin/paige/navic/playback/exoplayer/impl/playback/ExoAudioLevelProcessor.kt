@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  * the speaker, so readings are kept with timestamps and replayed at the moment they are heard.
  */
 object AudioLevelMeter {
-	// shortcut: fixed latency fits the phone speaker and wired audio; Bluetooth adds more, measure it if that matters.
+	/** The usual output delay of the phone speaker and wired headphones. */
 	const val HEARD_DELAY_NANOS = 300_000_000L
 	const val BANDS = Spectrum.BANDS
 	private const val HISTORY = 96

@@ -190,9 +190,11 @@ object PlaybackUtils {
 					val audioCaps = info.getCapabilitiesForType(mimetype).audioCapabilities
 						?: continue
 
+					// null for a decoder that takes a whole range of rates: then there is no list to send
+					val sampleRates: IntArray? = audioCaps.supportedSampleRates
 					out[codec] = caps.copy(
 						maxChannels = maxOf(caps.maxChannels, audioCaps.maxInputChannelCount),
-						sampleRates = audioCaps.supportedSampleRates.toSortedSet()
+						sampleRates = sampleRates?.toSortedSet().orEmpty()
 					)
 				} catch (e: Exception) {
 					Logger.e(

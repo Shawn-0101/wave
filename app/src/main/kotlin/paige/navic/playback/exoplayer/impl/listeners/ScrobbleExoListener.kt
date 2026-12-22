@@ -128,6 +128,13 @@ class ScrobbleExoListener(
 		}
 	}
 
+	/** Playing a song again after it ended is a new listen. */
+	override fun onPlaybackStateChanged(playbackState: Int) {
+		if (playbackState != Player.STATE_ENDED) return
+		checkProgress()
+		hasTransitioned(player.currentMediaItem)
+	}
+
 	override fun onIsPlayingChanged(isPlaying: Boolean) {
 		if (isPlaying) {
 			startProgressTracker()

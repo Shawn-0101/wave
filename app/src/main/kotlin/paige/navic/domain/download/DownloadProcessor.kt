@@ -22,6 +22,7 @@ import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.DownloadDao
@@ -78,19 +79,14 @@ class DownloadProcessor(
 						val contentType = response.headers[HttpHeaders.ContentType]?.let(ContentType::parse)
 
 						if (contentType?.match(ContentType.Application.Json) == true) {
-							try {
-								val subsonicResponse =
-									Json.decodeFromString<SubsonicResponse<Any>>(response.bodyAsText())
-
-								if (subsonicResponse is SubsonicResponse.Error) {
-									throw SubsonicException(
-										subsonicResponse.error.message,
-										subsonicResponse.error.code
-									)
-								}
-							} catch (e: Exception) {
-								if (e is SubsonicException) throw e
-								// probably not our business, let something else handle the exception
+							val body = response.bodyAsText()
+							val answer = try {
+								Json.decodeFromString<SubsonicResponse<Any>>(body)
+							} catch (_: SerializationException) {
+								null
+							}
+							if (answer is SubsonicResponse.Error) {
+								throw SubsonicException(answer.error.message, answer.error.code)
 							}
 						}
 					}
@@ -128,7 +124,6 @@ class DownloadProcessor(
 
 	private suspend fun cacheCoverArt(coverId: String?, seen: MutableSet<String>) {
 		if (coverId == null || !seen.add(coverId)) return
-		// shortcut: an existing file wins, so changing cover-art quality only affects future downloads
 		if (storageManager.getCoverArtFile(coverId) != null) return
 
 		try {

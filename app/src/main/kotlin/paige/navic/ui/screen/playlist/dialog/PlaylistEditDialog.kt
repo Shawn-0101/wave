@@ -63,6 +63,18 @@ internal fun sampleSizeFor(width: Int, height: Int, maxSize: Int): Int {
 	return sampleSize
 }
 
+/** What makes an image with this EXIF orientation upright: mirror it left to right if true, then turn it clockwise. */
+internal fun uprightTransform(orientation: Int): Pair<Int, Boolean> = when (orientation) {
+	ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> 0 to true
+	ExifInterface.ORIENTATION_ROTATE_180 -> 180 to false
+	ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180 to true
+	ExifInterface.ORIENTATION_TRANSPOSE -> 270 to true
+	ExifInterface.ORIENTATION_ROTATE_90 -> 90 to false
+	ExifInterface.ORIENTATION_TRANSVERSE -> 90 to true
+	ExifInterface.ORIENTATION_ROTATE_270 -> 270 to false
+	else -> 0 to false
+}
+
 /** Phone photos can exceed the server's upload limit, so send a smaller JPEG. */
 private fun readAsJpeg(context: Context, uri: Uri): ByteArray {
 	val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -74,17 +86,17 @@ private fun readAsJpeg(context: Context, uri: Uri): ByteArray {
 		BitmapFactory.decodeStream(it, null, options)
 	} ?: error("Could not read the selected image")
 	// BitmapFactory ignores EXIF, so camera portraits would upload sideways
-	// shortcut: mirrored orientations (2, 4, 5, 7) are not flipped; front-camera selfies rarely use them
-	val degrees = context.contentResolver.openInputStream(uri)?.use {
-		when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-			ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-			ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-			ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-			else -> 0f
-		}
-	} ?: 0f
-	val bitmap = if (degrees == 0f) decoded else Bitmap.createBitmap(
-		decoded, 0, 0, decoded.width, decoded.height, Matrix().apply { postRotate(degrees) }, true
+	val orientation = context.contentResolver.openInputStream(uri)?.use {
+		ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+	} ?: ExifInterface.ORIENTATION_NORMAL
+	val (degrees, mirrored) = uprightTransform(orientation)
+	val bitmap = if (degrees == 0 && !mirrored) decoded else Bitmap.createBitmap(
+		decoded, 0, 0, decoded.width, decoded.height,
+		Matrix().apply {
+			if (mirrored) postScale(-1f, 1f)
+			postRotate(degrees.toFloat())
+		},
+		true
 	).also { if (it !== decoded) decoded.recycle() }
 	return ByteArrayOutputStream().use { output ->
 		bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)

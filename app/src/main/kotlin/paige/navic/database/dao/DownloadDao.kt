@@ -78,6 +78,17 @@ interface DownloadDao {
 	""")
 	suspend fun countUndownloadedAlbumSongs(albumId: String): Int
 
+	/** The songs of every playlist except [playlistId] that is downloaded completely. */
+	@Query("""
+		SELECT DISTINCT r.songId FROM PlaylistSongCrossRef r
+		WHERE r.playlistId != :playlistId AND r.playlistId NOT IN (
+			SELECT p.playlistId FROM PlaylistSongCrossRef p
+			LEFT JOIN DownloadEntity d ON d.songId = p.songId AND d.status = 'DOWNLOADED'
+			WHERE d.songId IS NULL
+		)
+	""")
+	suspend fun getSongIdsOfOtherDownloadedPlaylists(playlistId: String): List<String>
+
 	/** Marks a download finished only if it is still queued; returns 0 if it was cancelled meanwhile. */
 	@Query("""
 		UPDATE DownloadEntity SET status = 'DOWNLOADED', progress = 1, filePath = :filePath,

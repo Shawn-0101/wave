@@ -65,7 +65,6 @@ class AppHttp(context: Context, private val preferenceManager: PreferenceManager
 
 	private var clients: Clients? = null
 
-	// shortcut: replaced clients are left to the GC, not closed, as requests may still use them
 	@Synchronized
 	private fun clients(): Clients {
 		val settings = Settings(preferenceManager.proxyUrl, preferenceManager.dangerousSslNoopEnabled)

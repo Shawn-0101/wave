@@ -15,7 +15,7 @@ import kotlin.time.Instant
 enum class SyncActionType {
 	STAR, UNSTAR, DELETE_PLAYLIST, SCROBBLE,
 
-	// this is dumb but it works so whatever
+	// a rating of 0 to 5; the old table has no value column
 	STAR_0, STAR_1, STAR_2, STAR_3, STAR_4, STAR_5
 }
 

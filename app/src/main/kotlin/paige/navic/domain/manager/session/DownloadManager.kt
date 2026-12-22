@@ -268,23 +268,23 @@ class DownloadManager(
 	}
 
 	/**
-	 * Downloads are stored per song, so [keepDownloadedAlbums] (used when deleting a playlist's
-	 * downloads) keeps songs whose album is fully downloaded, so that album stays offline.
+	 * Deletes the downloads of an album, or of a playlist when [playlistId] is given. Downloads are
+	 * stored per song, so a playlist's songs stay if a completely downloaded album or another
+	 * completely downloaded playlist also needs them.
 	 */
-	fun deleteDownloadedCollection(songIds: Collection<String>, keepDownloadedAlbums: Boolean = false) {
+	fun deleteDownloadedCollection(songIds: Collection<String>, playlistId: String? = null) {
 		scope.launch {
-			// shortcut: only albums are protected, not other downloaded playlists sharing a song
-			val fullAlbums = if (keepDownloadedAlbums) {
-				songIds.mapNotNull { songDao.getSongById(it)?.belongsToAlbumId }.distinct()
-					.filter { downloadDao.countUndownloadedAlbumSongs(it) == 0 }.toSet()
-			} else emptySet()
-			songIds.forEach { songId ->
-				if (fullAlbums.isNotEmpty() &&
-					songDao.getSongById(songId)?.belongsToAlbumId in fullAlbums
-				) return@forEach
-				deleteDownload(songId)
-			}
+			val keep = if (playlistId == null) emptySet() else songsNeededElsewhere(songIds, playlistId)
+			songIds.filterNot { it in keep }.forEach { deleteDownload(it) }
 		}
+	}
+
+	private suspend fun songsNeededElsewhere(songIds: Collection<String>, playlistId: String): Set<String> {
+		val albumOf = songIds.associateWith { songDao.getSongById(it)?.belongsToAlbumId }
+		val fullAlbums = albumOf.values.filterNotNull().distinct()
+			.filterTo(HashSet()) { downloadDao.countUndownloadedAlbumSongs(it) == 0 }
+		return albumOf.filterValues { it in fullAlbums }.keys +
+			downloadDao.getSongIdsOfOtherDownloadedPlaylists(playlistId)
 	}
 
 	fun getCollectionDownloadStatus(songIds: List<String>): Flow<DownloadStatus> {

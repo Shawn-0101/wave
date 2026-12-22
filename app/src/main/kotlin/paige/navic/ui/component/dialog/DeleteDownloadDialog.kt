@@ -35,7 +35,9 @@ sealed interface DeleteDownloadTarget {
 	data class Collection(
 		val name: String,
 		val songIds: List<String>,
-		val type: DownloadDeletionType
+		val type: DownloadDeletionType,
+		/** Set when [type] is a playlist. */
+		val playlistId: String? = null
 	) : DeleteDownloadTarget {
 		companion object {
 			fun of(collection: DomainSongCollection): Collection {
@@ -46,7 +48,8 @@ sealed interface DeleteDownloadTarget {
 				return Collection(
 					name = name,
 					songIds = collection.songs.map { it.id },
-					type = if (collection is DomainAlbum) DownloadDeletionType.ALBUM else DownloadDeletionType.PLAYLIST
+					type = if (collection is DomainAlbum) DownloadDeletionType.ALBUM else DownloadDeletionType.PLAYLIST,
+					playlistId = (collection as? DomainPlaylist)?.id
 				)
 			}
 		}
@@ -88,7 +91,7 @@ class DownloadDeletionHandler(
 					if (target.songIds.isNotEmpty()) {
 						downloadManager.deleteDownloadedCollection(
 							target.songIds,
-							keepDownloadedAlbums = target.type == DownloadDeletionType.PLAYLIST
+							playlistId = target.playlistId
 						)
 					}
 					if (notifySnackBar) snackBarManager.notify(R.string.notice_deleted_downloads)
@@ -122,7 +125,7 @@ class DownloadDeletionHandler(
 				if (target.songIds.isNotEmpty()) {
 					downloadManager.deleteDownloadedCollection(
 							target.songIds,
-							keepDownloadedAlbums = target.type == DownloadDeletionType.PLAYLIST
+							playlistId = target.playlistId
 						)
 				}
 			}

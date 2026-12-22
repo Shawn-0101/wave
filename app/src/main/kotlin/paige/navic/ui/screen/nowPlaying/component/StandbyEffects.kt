@@ -38,13 +38,10 @@ fun StandbyEffects(lastTouch: LongArray, dimAllowed: Boolean) {
 
 	DisposableEffect(view) {
 		view.keepScreenOn = true
-		// shortcut: system bars stay visible below Android 11; fine for this personal build.
-		val controller = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) view.windowInsetsController else null
-		controller?.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-		controller?.hide(WindowInsets.Type.systemBars())
+		view.setSystemBarsHidden(true)
 		onDispose {
 			view.keepScreenOn = false
-			controller?.show(WindowInsets.Type.systemBars())
+			view.setSystemBarsHidden(false)
 			view.setWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
 		}
 	}
@@ -60,6 +57,21 @@ fun StandbyEffects(lastTouch: LongArray, dimAllowed: Boolean) {
 			)
 			delay(CHECK_EVERY_MS)
 		}
+	}
+}
+
+private fun View.setSystemBarsHidden(hidden: Boolean) {
+	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+		val controller = windowInsetsController ?: return
+		controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+		if (hidden) controller.hide(WindowInsets.Type.systemBars()) else controller.show(WindowInsets.Type.systemBars())
+	} else {
+		@Suppress("DEPRECATION")
+		val flags = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+			View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+		@Suppress("DEPRECATION")
+		rootView.systemUiVisibility =
+			if (hidden) rootView.systemUiVisibility or flags else rootView.systemUiVisibility and flags.inv()
 	}
 }
 

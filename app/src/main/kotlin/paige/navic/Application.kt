@@ -18,6 +18,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.dsl.module
 import paige.navic.di.ActivityProvider
 import paige.navic.di.initKoin
+import paige.navic.util.withoutCredentials
 import kotlin.system.exitProcess
 
 class Application : android.app.Application(), KoinComponent {
@@ -34,7 +35,7 @@ class Application : android.app.Application(), KoinComponent {
 		Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
 			try {
 				val intent = Intent(this, CrashActivity::class.java).apply {
-					putExtra("stacktrace", Log.getStackTraceString(throwable))
+					putExtra("stacktrace", throwable.stackTraceToString().withoutCredentials())
 					flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
 				}
 				startActivity(intent)

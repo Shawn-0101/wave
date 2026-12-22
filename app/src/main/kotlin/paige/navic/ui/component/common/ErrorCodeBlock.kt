@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import paige.navic.ui.icons.Icons
 import paige.navic.ui.icons.outlined.Check
 import paige.navic.ui.icons.outlined.Copy
+import paige.navic.util.withoutCredentials
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -41,6 +42,7 @@ fun ErrorCodeBlock(error: Throwable) {
 
 	@Suppress("DEPRECATION")
 	val clipboard = LocalClipboardManager.current
+	val details = remember(error) { error.stackTraceToString().withoutCredentials() }
 	var copied by remember { mutableStateOf(false) }
 
 	LaunchedEffect(copied) {
@@ -61,7 +63,7 @@ fun ErrorCodeBlock(error: Throwable) {
 				.horizontalScroll(rememberScrollState())
 		) {
 			Text(
-				error.stackTraceToString(),
+				details,
 				fontFamily = FontFamily.Monospace,
 				fontSize = 10.sp,
 				lineHeight = 10.sp,
@@ -72,7 +74,7 @@ fun ErrorCodeBlock(error: Throwable) {
 		IconButton(
 			modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
 			onClick = {
-				clipboard.setText(AnnotatedString(error.stackTraceToString()))
+				clipboard.setText(AnnotatedString(details))
 				copied = true
 			},
 			content = {

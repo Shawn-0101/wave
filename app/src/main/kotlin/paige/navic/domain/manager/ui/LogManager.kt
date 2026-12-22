@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import paige.navic.domain.parser.LogLineParser
+import paige.navic.util.withoutCredentials
 
 class LogManager {
 	fun clearLogs() {
@@ -27,7 +28,7 @@ class LogManager {
 		try {
 			while (currentCoroutineContext().isActive) {
 				val nextLine = reader.readLine() ?: break
-				val parsedLine = LogLineParser.parseString(nextLine, id++)
+				val parsedLine = LogLineParser.parseString(nextLine.withoutCredentials(), id++)
 				emit(parsedLine)
 			}
 		} finally {

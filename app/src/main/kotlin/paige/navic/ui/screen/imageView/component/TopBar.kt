@@ -34,6 +34,7 @@ import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.icons.Icons
 import paige.navic.ui.icons.outlined.MoreVert
 import paige.navic.util.Logger
+import paige.navic.util.withoutCredentials
 
 @Composable
 fun ImageViewScreenTopBar(
@@ -103,7 +104,7 @@ fun ImageViewScreenTopBar(
 									onSetLoading(false)
 									Logger.e("ImageViewScreenTopBar", "couldn't save", ex)
 									ex.message?.let {
-										snackBarState.showSnackbar(message = it)
+										snackBarState.showSnackbar(message = it.withoutCredentials())
 									}
 								}
 							}

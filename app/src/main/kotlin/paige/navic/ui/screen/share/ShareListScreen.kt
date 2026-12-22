@@ -49,6 +49,7 @@ import paige.navic.ui.core.UiState
 import paige.navic.ui.screen.share.component.ShareListScreenItem
 import paige.navic.ui.screen.share.viewmodel.ShareListViewModel
 import paige.navic.ui.util.withoutTop
+import paige.navic.util.withoutCredentials
 
 @Composable
 fun ShareListScreen() {
@@ -132,7 +133,7 @@ fun ShareListScreen() {
 					try {
 						shareManager.shareString(selectedShare.url)
 					} catch (ex: Exception) {
-						val message = ex.message ?: resources.getString(R.string.info_error)
+						val message = ex.message?.withoutCredentials() ?: resources.getString(R.string.info_error)
 						snackBarState.showSnackbar(message)
 					}
 				}

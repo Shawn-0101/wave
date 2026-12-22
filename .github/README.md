@@ -26,8 +26,8 @@ git history after that commit. In summary:
   with cover art, caching and an offline fallback
 * **Player**: visualiser and player visuals, a vinyl DJ deck with scratch sound, and a landscape
   standby mode
-* **Sync and offline**: queued stars, ratings and playlist edits survive syncs and are sent in
-  order; downloads and deletions are more reliable
+* **Sync and offline**: stars, ratings, scrobbles and playlist deletes made offline are kept in their
+  own database and sent as soon as the server answers; downloads and deletions are more reliable
 * **Security**: HTTPS required for third-party services, "Ignore SSL" scoped to server hosts only,
   API keys stored encrypted
 * **Battery**: less background work, throttled notification updates, fewer recompositions
@@ -41,12 +41,16 @@ The app installs side by side with Navic, as `paige.navic.wave`.
 
 See [BUILDING.md](../.forgejo/BUILDING.md). Clone with `--recurse-submodules`.
 
+Before you change network, sync or queue code, read
+[Networking and the offline queue](../docs/networking-and-offline-queue.md).
+
 ## License
 
 Navic Wave is licensed under the **GNU General Public License v3.0 only**, the same license as
 Navic. See [LICENSE](../LICENSE). The original copyright notices are kept in the source files.
 
-Bundled libraries keep their own licenses:
+Bundled libraries and fonts keep their own licenses:
 
 * `vendor/androidx-media`: Apache License 2.0
 * `vendor/subsonic-kotlin`: MIT License
+* `app/src/main/res/font/google_sans.ttf` (Google Sans Flex): SIL Open Font License 1.1

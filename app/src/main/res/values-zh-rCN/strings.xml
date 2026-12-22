@@ -340,7 +340,6 @@
     <string name="subtitle_app_icon_designer">设计者：%1$s</string>
     <string name="option_choose_app_icon">应用程序图标</string>
     <string name="option_dynamic_theming">动态主题</string>
-    <string name="info_app_icon">更改应用图标时，Wave 会自动退出，这是 Android 系统的限制。如果您的启动器启用了主题图标（动态图标配色），部分图标在主屏幕上可能显示为相同的样式。</string>
     <string name="title_download_quality">下载质量</string>
     <string name="title_track_info">音轨信息</string>
     <string name="subtitle_download_quality">调整下载质量</string>
@@ -379,8 +378,6 @@
 	<string name="option_preamp_tip">把任一前置放大选项调得很高可能会导致音频失真。</string>
     <string name="title_delete_radio">是否删除广播？</string>
     <string name="title_update_radio">更新广播</string>
-    <string name="title_discord_server">Discord 服务器</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="option_cover_art_action">封面点击行为</string>
     <string name="option_equalizer">均衡器</string>
     <string name="option_equalizer_mode">均衡器来源</string>

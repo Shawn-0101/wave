@@ -230,7 +230,6 @@
 	<string name="subtitle_check_for_updates">Controleer op updates via GitHub wanneer de app opstart</string>
 	<string name="title_starred">Favorieten</string>
 	<string name="title_create_radio">Radio Toevoegen</string>
-	<string name="title_discord_server">Discord Server</string>
 	<string name="title_disc_number">Disc %1$s</string>
 	<string name="title_sort_by">Sorteren</string>
 	<string name="title_library_download">Gehele Bibliotheek Downloaden</string>
@@ -246,7 +245,6 @@
 	<string name="title_account">Account</string>
 	<string name="title_track_info">Track Informatie</string>
 	<string name="title_lyric_providers">Bron voor Songtext</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="title_link_confirmation">Wave Verlaten</string>
 	<string name="subtitle_offline_mode">Legt vast, wanneer de App in de offline-modus gaat. Vereist het herstarten van de App</string>
 	<string name="subtitle_streaming_quality">Pas de qualiteit van gestreamde muziek aan</string>
@@ -391,6 +389,5 @@
 	<string name="info_repeat_off">Herhaling uit</string>
 	<string name="info_repeat_one">Herhaal huidig</string>
 	<string name="info_repeat_all">Herhaal alle</string>
-	<string name="info_app_icon">Het veranderen van het App Logo zal Wave afsluiten omdat dit voor android nodig is. Sommige Logos zien er mogelijk identiek uit als uw launcher deze aanpasst.</string>
 	<string name="info_lyric_provider_disclaimer">Het gebruik van LRCLIB en/of LyricsPlus zal verbinding met externe en ongerelateerde webservices maken.</string>
 </resources>

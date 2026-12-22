@@ -49,7 +49,7 @@
     <string name="title_theme_mode">テーマ</string>
     <string name="title_account">アカウント</string>
     <string name="title_track_info">トラック情報</string>
-    <string name="subtitle_appearance">テーマ、カラー、レイアウト、アイコンの変更</string>
+    <string name="subtitle_appearance">テーマ、カラー、レイアウトの変更</string>
     <string name="subtitle_now_playing">再生画面と歌詞表示のカスタマイズ</string>
     <string name="subtitle_bottom_app_bar">ナビゲーションバーとミニプレイヤーのカスタマイズ</string>
     <string name="subtitle_playback">オーディオ設定、再生動作、スクロブル</string>
@@ -128,13 +128,11 @@
     <string name="option_gapless_playback">ギャップレス再生</string>
     <string name="option_audio_offload">オーディオオフロード</string>
     <string name="option_live_status">現在のステータス</string>
-    <string name="title_discord_server">Discordサーバー</string>
     <string name="title_statistics">統計</string>
     <string name="title_top_songs">トップソング</string>
     <string name="title_top_artists">トップアーティスト</string>
     <string name="title_top_albums">トップアルバム</string>
     <string name="title_lyric_providers">歌詞プロバイダー</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="title_audio_effects">オーディオ設定</string>
     <string name="title_link_confirmation">Waveを離れる</string>
     <string name="subtitle_notifications_denied">ダウンロードと同期の通知を受け取るために、Waveの通知をオンにしてください。</string>
@@ -422,7 +420,6 @@
     <string name="info_repeat_off">リピートオフ</string>
     <string name="info_repeat_one">一曲をリピート</string>
     <string name="info_repeat_all">全曲をリピート</string>
-    <string name="info_app_icon">アプリアイコンを変更すると、Android の仕様により Wave が終了します。ランチャーがアイコンのテーマを動的に適用している場合、一部のアイコンはホーム画面上で同じように見えることがあります。</string>
     <string name="info_lyric_provider_disclaimer">LRCLIBやLyricsPlusを有効にすると、外部の無関係なウェブサービスへのリクエストが行われます。</string>
     <string name="info_starred_songs">お気に入り</string>
     <string name="info_duration_left">残り%1$s</string>

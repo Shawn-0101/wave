@@ -88,7 +88,7 @@
     <string name="option_swipe_to_skip">Scorri per skippare</string>
     <string name="option_use_marquee_text">Usa testo marquee</string>
     <string name="subtitle_about">Versioni, aggiornamenti, licenze</string>
-    <string name="subtitle_appearance">Temi, colori, layout, icona app</string>
+    <string name="subtitle_appearance">Temi, colori, layout</string>
     <string name="subtitle_bottom_app_bar">Personalizza il player inferiore e la barra di navigazione</string>
     <string name="subtitle_enable_scrobbling">Esegui lo scrobble delle tracce riprodotte al tuo server</string>
     <string name="subtitle_now_playing">Personalizza le pagine del player &amp; il testo</string>
@@ -355,7 +355,6 @@
     <string name="subtitle_app_icon_designer">Disegnato da: %1$s</string>
     <string name="option_choose_app_icon">Icona dell\'app</string>
     <string name="option_dynamic_theming">Tema dinamico</string>
-    <string name="info_app_icon">Cambiare icona, chiuderà Wave come richiesto da Android. Alcune icone potrebbero sembrare identiche nella home se il launcher applica un tema dinamico ai colori dell\'icona.</string>
     <string name="title_download_quality">Qualità download</string>
     <string name="title_track_info">Info traccia</string>
     <string name="subtitle_download_quality">Regola la qualità delle tracce scaricate</string>
@@ -375,9 +374,7 @@
     <string name="action_reset">Reset</string>
     <string name="notice_local_network_denied">Permesso negato</string>
     <string name="info_download_quality">I preset di qualità superiore utilizzeranno più spazio di archiviazione e più dati. La transcodifica può aumentare i tempi di download. Se riscontri problemi, seleziona Lossless.</string>
-    <string name="title_discord_server">Server discord</string>
     <string name="title_lyric_providers">Provider dei testi</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="title_link_confirmation">Uscita da Wave</string>
     <string name="subtitle_configure_lyric_providers">Scegli dove prendere i testi</string>
     <plurals name="count_minutes_ago">

@@ -30,7 +30,6 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
-import paige.navic.domain.manager.ui.AppIconManager
 import paige.navic.domain.manager.ui.LinkManager
 import paige.navic.domain.manager.ui.LogManager
 import paige.navic.domain.manager.ui.ShareManager
@@ -42,7 +41,6 @@ import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.NavicDataSource
 import paige.navic.util.network.AppHttp
 
 val managerModule = module {
-	singleOf(::AppIconManager)
 	singleOf(::AudioGainManager)
 	singleOf(::ConnectivityManager)
 	singleOf(::CoverArtUploadManager)

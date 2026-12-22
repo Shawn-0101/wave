@@ -16,7 +16,6 @@
 	<string name="title_radios">Радиостанции</string>
 	<string name="title_all">Всички</string>
 	<string name="title_similar_artists">Подобни изпълнители</string>
-	<string name="title_discord_server">Discord сървър</string>
 	<string name="title_shares">Споделения</string>
 	<string name="title_choose_font">Шрифт на приложението</string>
 	<string name="title_fonts_inbuilt">Вграден</string>
@@ -53,8 +52,7 @@
 	<string name="title_download_quality">Качество на изтегляне</string>
 	<string name="title_wifi">Wi-Fi</string>
 	<string name="title_streaming_quality">Качество на слушане</string>
-	<string name="title_codeberg">Codeberg</string>
-	<string name="subtitle_appearance">Теми, цветове, подредба, икона на приложението</string>
+	<string name="subtitle_appearance">Теми, цветове, подредба</string>
 	<string name="subtitle_trigger_sync">Веднага кара пълно дърпане на библиотеката</string>
 	<string name="subtitle_pending_actions">%1$d елементи чакат за мрежа</string>
 	<string name="title_link_confirmation">Напускате Wave</string>

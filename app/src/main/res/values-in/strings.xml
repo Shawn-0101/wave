@@ -307,7 +307,6 @@
 	<string name="option_navigation_bar_tabs">Susun ulang tab bilah navigasi</string>
 	<string name="action_new">Baru</string>
 	<string name="subtitle_data_storage">Kelola sinkronisasi, penggunaan jaringan, dan cache</string>
-	<string name="title_discord_server">Server Discord</string>
 	<string name="title_download_quality">Kualitas unduhan</string>
 	<string name="title_logs">Log</string>
 	<string name="title_palette">Palet</string>
@@ -319,7 +318,6 @@
 	<string name="title_top_artists">Artis teratas</string>
 	<string name="title_top_albums">Album teratas</string>
 	<string name="title_lyric_providers">Penyedia lirik</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="title_link_confirmation">Meninggalkan Wave</string>
 	<string name="title_audio_effects">Efek audio</string>
 	<string name="title_chat">Obrolan</string>
@@ -441,7 +439,6 @@
 	<string name="info_repeat_off">Pengulangan nonaktif</string>
 	<string name="info_repeat_one">Ulangi satu lagu</string>
 	<string name="info_repeat_all">Ulangi semua</string>
-	<string name="info_app_icon">Mengubah ikon aplikasi akan menutup Wave karena Android mengharuskannya. Beberapa ikon mungkin terlihat sama di layar utama jika peluncur Anda menerapkan tema ikon secara dinamis.</string>
 	<string name="info_equalizer_unsupported">Perangkat Anda tidak mendukung fitur ini.</string>
 	<string name="info_equalizer_mode_not_builtin">Sesuaikan equalizer eksternal melalui aplikasi khususnya.</string>
 	<string name="info_lyric_provider_disclaimer">Mengaktifkan LRCLIB dan/atau LyricsPlus akan mengirimkan permintaan ke layanan web eksternal yang tidak berafiliasi.</string>

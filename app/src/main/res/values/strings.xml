@@ -37,8 +37,6 @@
 	<string name="title_radios">Radios</string>
 	<string name="title_all">All</string>
 	<string name="title_similar_artists">Similar artists</string>
-	<string name="title_discord_server">Discord server</string>
-	<string name="title_matrix_space">Matrix space</string>
 	<string name="title_shares">Shares</string>
 	<string name="title_choose_font">Application font</string>
 	<string name="title_fonts_inbuilt">Built-in</string>
@@ -72,13 +70,14 @@
 	<string name="title_top_artists">Top artists</string>
 	<string name="title_top_albums">Top albums</string>
 	<string name="title_lyric_providers">Lyric providers</string>
-	<string name="title_codeberg">Codeberg</string>
+	<string name="title_source_code">Source code</string>
+	<string name="title_original_app">Navic, the original app</string>
 	<string name="title_link_confirmation">Leaving Wave</string>
 	<string name="title_audio_effects">Audio effects</string>
 	<string name="title_chat">Chat</string>
 	<string name="title_change_download_location">Move downloads?</string>
 
-	<string name="subtitle_appearance">Themes, colors, layout, app icon</string>
+	<string name="subtitle_appearance">Themes, colors, layout</string>
 	<string name="subtitle_now_playing">Customize the now playing &amp; lyrics views</string>
 	<string name="subtitle_bottom_app_bar">Customize the bottom bar &amp; mini player</string>
 	<string name="subtitle_playback">Audio effects &amp; behaviour, scrobbling</string>
@@ -508,7 +507,6 @@
 	<string name="notice_local_network_denied">Permission denied</string>
 	<string name="notice_notifications_denied">Permission denied</string>
 	<string name="notice_link_confirmation">This link is taking you to the following website:</string>
-	<string name="notice_app_icon_changed">App icon changed, closing app!</string>
 
 	<string name="info_app_version">Wave %1$s</string>
 	<string name="info_action_is_permanent">This action cannot be undone</string>
@@ -586,7 +584,6 @@
 	<string name="info_repeat_off">Repeat off</string>
 	<string name="info_repeat_one">Repeat one</string>
 	<string name="info_repeat_all">Repeat all</string>
-	<string name="info_app_icon">Changing the app icon will close Wave as Android requires this. Some icons may look identical on your home screen if your launcher dynamically theme the icons.</string>
 	<string name="info_equalizer_unsupported">Your device does not support this feature.</string>
 	<string name="info_equalizer_mode_not_builtin">Please adjust the external equalizer using its dedicated app.</string>
 	<string name="info_lyric_provider_disclaimer">Enabling LRCLIB and/or LyricsPlus will make requests to external and unaffiliated web services.</string>

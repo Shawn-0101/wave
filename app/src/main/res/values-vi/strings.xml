@@ -25,7 +25,6 @@
 	<string name="title_radios">Đài phát thanh</string>
 	<string name="title_all">Tất cả</string>
 	<string name="title_similar_artists">Nghệ sĩ liên quan</string>
-	<string name="title_discord_server">Kênh Discord</string>
 	<string name="title_shares">Chia sẻ</string>
 	<string name="title_choose_font">Phông chữ</string>
 	<string name="title_fonts_inbuilt">Có sẵn</string>
@@ -55,9 +54,8 @@
 	<string name="title_account">Tài khoản</string>
 	<string name="title_track_info">Thông tin bài hát</string>
 	<string name="title_lyric_providers">Nhà cung cấp lời</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="title_link_confirmation">Thoát Wave</string>
-	<string name="subtitle_appearance">Chủ đề, màu, bố cục, biểu tượng ứng dụng</string>
+	<string name="subtitle_appearance">Chủ đề, màu, bố cục</string>
 	<string name="subtitle_now_playing">Tuỳ chỉnh phần đang phát &amp; lời bài hát</string>
 	<string name="subtitle_bottom_app_bar">Tuỳ chỉnh thanh dưới &amp; máy phát nhỏ</string>
 	<string name="subtitle_playback">Hiệu ứng âm thanh &amp; scrobbling</string>

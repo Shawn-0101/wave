@@ -42,7 +42,7 @@ import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 import paige.navic.ui.screen.settings.component.SettingsNavItem
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
 
-const val CODEBERG_BASE_URL = "https://codeberg.org/paige/Navic/"
+private const val REPOSITORY_URL = "https://github.com/Shawn-0101/wave"
 
 @Composable
 fun SettingsAboutScreen() {
@@ -97,7 +97,7 @@ fun SettingsAboutScreen() {
 
 			// TODO: make this less ass
 			if (BuildConfig.GIT_COMMIT_HASH != "unknown") {
-				val commitLink = "${CODEBERG_BASE_URL}commit/${BuildConfig.GIT_COMMIT_HASH}"
+				val commitLink = "$REPOSITORY_URL/commit/${BuildConfig.GIT_COMMIT_HASH}"
 				val branchName = BuildConfig.GIT_BRANCH_NAME
 				val commitAuthor = BuildConfig.GIT_COMMIT_AUTHOR
 
@@ -122,7 +122,7 @@ fun SettingsAboutScreen() {
 						}
 					)
 					SettingsNavItem(
-						onClick = { linkToOpen = "${CODEBERG_BASE_URL}src/branch/${branchName}" },
+						onClick = { linkToOpen = "$REPOSITORY_URL/tree/$branchName" },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 4),
 						content = { Text(stringResource(R.string.title_branch_name)) },
 						supportingContent = { Text(BuildConfig.GIT_BRANCH_NAME) }
@@ -130,7 +130,7 @@ fun SettingsAboutScreen() {
 					SettingsNavItem(
 						onClick = {
 							linkToOpen =
-								"${CODEBERG_BASE_URL}commits/${branchName}/?author=${commitAuthor}"
+								"$REPOSITORY_URL/commits/$branchName?author=${commitAuthor}"
 						},
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 4),
 						content = { Text(stringResource(R.string.title_commit_author)) },
@@ -141,19 +141,24 @@ fun SettingsAboutScreen() {
 
 			SettingsGroup {
 				SettingsNavItem(
-					onClick = { linkToOpen = "https://codeberg.org/paige/Navic" },
+					onClick = { linkToOpen = REPOSITORY_URL },
 					shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 3),
-					content = { Text(stringResource(R.string.title_codeberg)) }
+					content = { Text(stringResource(R.string.title_source_code)) },
+					supportingContent = { Text("GitHub") }
 				)
 				SettingsNavItem(
-					onClick = { linkToOpen = "https://matrix.to/#/#navic:suicide.diy" },
+					onClick = { linkToOpen = "https://codeberg.org/paige/Navic" },
 					shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 3),
-					content = { Text(stringResource(R.string.title_matrix_space)) }
+					content = { Text(stringResource(R.string.title_original_app)) },
+					supportingContent = { Text("Codeberg") }
 				)
 				SettingsNavItem(
-					onClick = { linkToOpen = "https://discord.gg/TBcnNX66PH" },
-					shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 2),
-					content = { Text(stringResource(R.string.title_discord_server)) }
+					onClick = { linkToOpen = "https://github.com/Shawn-0101" },
+					shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 3),
+					content = { Text(stringResource(R.string.option_choose_app_icon)) },
+					supportingContent = {
+						Text(stringResource(R.string.subtitle_app_icon_designer, "Shawn-0101"))
+					}
 				)
 			}
 

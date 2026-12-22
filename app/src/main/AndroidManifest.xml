@@ -52,50 +52,12 @@
 		<activity
 			android:name=".MainActivity"
 			android:exported="true"
-			android:theme="@style/Theme.Navic" />
-
-		<!-- app icon activities -->
-		<activity-alias
-			android:name="${applicationId}.MainActivityDefault"
-			android:enabled="true"
-			android:exported="true"
-			android:icon="@mipmap/ic_launcher"
-			android:label="@string/app_name"
-			android:roundIcon="@mipmap/ic_launcher_round"
-			android:targetActivity=".MainActivity">
+			android:theme="@style/Theme.Navic">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
-		</activity-alias>
-
-		<activity-alias
-			android:name="${applicationId}.MainActivityInverted"
-			android:enabled="false"
-			android:exported="true"
-			android:icon="@mipmap/ic_launcher_inverted"
-			android:label="@string/app_name"
-			android:roundIcon="@mipmap/ic_launcher_inverted_round"
-			android:targetActivity=".MainActivity">
-			<intent-filter>
-				<action android:name="android.intent.action.MAIN" />
-				<category android:name="android.intent.category.LAUNCHER" />
-			</intent-filter>
-		</activity-alias>
-
-		<activity-alias
-			android:name="${applicationId}.MainActivityJam"
-			android:enabled="false"
-			android:exported="true"
-			android:icon="@mipmap/ic_launcher_jam"
-			android:label="@string/app_name"
-			android:roundIcon="@mipmap/ic_launcher_jam_round"
-			android:targetActivity=".MainActivity">
-			<intent-filter>
-				<action android:name="android.intent.action.MAIN" />
-				<category android:name="android.intent.category.LAUNCHER" />
-			</intent-filter>
-		</activity-alias>
+		</activity>
 
 		<!-- misc activities -->
 		<activity

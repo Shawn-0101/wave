@@ -58,7 +58,7 @@ import paige.navic.ui.theme.defaultFont
 import paige.navic.util.Logger
 
 @Serializable
-data class ForgejoRelease(
+data class GitHubRelease(
 	@SerialName("tag_name") val tag: String,
 	@SerialName("html_url") val url: String,
 	@SerialName("body") val body: String
@@ -67,7 +67,7 @@ data class ForgejoRelease(
 class ChangelogViewModel(
 	context: Context
 ) : ViewModel() {
-	val release: StateFlow<ForgejoRelease?>
+	val release: StateFlow<GitHubRelease?>
 		field = MutableStateFlow(null)
 
 	private val updateClient = HttpClient {
@@ -87,8 +87,8 @@ class ChangelogViewModel(
 	fun checkForUpdates(currentVersion: String) {
 		viewModelScope.launch {
 			release.value = try {
-				val release: ForgejoRelease =
-					updateClient.get("https://codeberg.org/api/v1/repos/paige/navic/releases/latest")
+				val release: GitHubRelease =
+					updateClient.get("https://api.github.com/repos/Shawn-0101/wave/releases/latest")
 						.body()
 				val remoteVersion = release.tag
 					.filter { it.isDigit() }

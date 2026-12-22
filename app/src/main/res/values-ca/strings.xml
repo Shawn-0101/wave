@@ -55,7 +55,7 @@
 	<string name="title_theme_mode">Tema</string>
 	<string name="title_account">Compte</string>
 	<string name="title_track_info">Informació de la pista</string>
-	<string name="subtitle_appearance">Temes, colors, disposició, icona de l\'app</string>
+	<string name="subtitle_appearance">Temes, colors, disposició</string>
 	<string name="subtitle_now_playing">Personalitzeu les vistes de reproducció i de lletra</string>
 	<string name="subtitle_bottom_app_bar">Personalitzeu la barra inferior i el mini-reproductor</string>
 	<string name="subtitle_playback">Efectes i comportament d\'àudio, scrobbling</string>
@@ -365,7 +365,6 @@
 	<string name="info_repeat_off">Repetició apagada</string>
 	<string name="info_repeat_one">Repetir una</string>
 	<string name="info_repeat_all">Repetir totes</string>
-	<string name="info_app_icon">Canviar l\'icona de l\'app tancarà Wave; així ho requereix Android. Algunes icones poden veure\'s idèntiques en la vostra pantalla d\'inici si el llançador del sistema aplica temes o colors dinàmics a les icones.</string>
 	<string name="option_auto_fill_queue">Emplenament automàtic de la cua</string>
 	<string name="subtitle_auto_fill_queue">Afegeix una cançó aleatòria a la cua quan només en queda una</string>
 	<string name="option_list_view_mode">Mode de visualització</string>
@@ -374,9 +373,7 @@
 	<string name="info_external_song">Externa</string>
 	<string name="info_external_song_description">Aquesta cançó ha estat marcada com a externa pel vostre servidor, és possible que no la pugueu escoltar.</string>
 	<string name="action_reset">Reset</string>
-	<string name="title_discord_server">Servidor de Discord</string>
 	<string name="title_lyric_providers">Proveïdors de lletres</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="title_link_confirmation">Esteu sortint de Wave</string>
 	<string name="subtitle_configure_lyric_providers">Canvieu la font des d\'on s\'obtenen les lletres</string>
 	<plurals name="count_minutes_ago">

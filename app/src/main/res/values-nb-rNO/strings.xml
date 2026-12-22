@@ -247,7 +247,7 @@
     <string name="subtitle_developer">Feilsøking, testing og logger</string>
     <string name="subtitle_now_playing">Tilpass «spiller nå» og «sangtekst» skjermene</string>
     <string name="title_advanced">Avansert omkoding</string>
-    <string name="subtitle_appearance">Tema, farger, utseende og ikon</string>
+    <string name="subtitle_appearance">Tema, farger, utseende</string>
     <string name="option_now_playing_slider_style">Stil for fremdriftsviser</string>
     <string name="option_swipe_to_skip">Dra for å bytte sang</string>
     <string name="option_lyrics_keep_alive">Behold skjermen på når sangtekster vise</string>
@@ -331,10 +331,7 @@
     <string name="action_navigate_back">Tilbake</string>
     <string name="info_streaming_quality">Høy kvalitet vil bruker mer mobildata. Omkoding kan påvirke innlastingstid og kan føre til at sangtekst kan miste posisjonen. Velg «tapsfri» hvis det oppstår problemer.</string>
     <string name="info_download_quality">Høy kvalitet vil bruker mer lagringsplass og mobildata. Omkoding kan påvirke nedlastingstid. Velg «tapsfri» hvis det oppstår problemer.</string>
-    <string name="info_app_icon">Endring av app ikon vil avslutte appen. Dette er påkrevd i Android. Noen ikoner kan se like ut hvis din startsideapp dynamisk endrer ikoner.</string>
     <string name="info_click_to_retry">Trykk her for å prøve på nytt</string>
-    <string name="title_discord_server">Discord tjener</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="subtitle_auto_fill_queue">Legg til en tilfeldig sang når det kun er en sang igjen i avspillingskøen</string>
     <string name="title_link_confirmation">Du forlater nå Wave</string>
     <string name="option_auto_fill_queue">Fyll avspillingskøen automatisk</string>

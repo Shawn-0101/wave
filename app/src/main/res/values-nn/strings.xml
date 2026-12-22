@@ -29,7 +29,6 @@
     <string name="title_radios">Radioar</string>
     <string name="title_all">Alle</string>
     <string name="title_similar_artists">Liknande artistar</string>
-    <string name="title_discord_server">Discordsørvar</string>
     <string name="title_shares">Delingar</string>
     <string name="title_choose_font">Applikasjonsfont</string>
     <string name="title_fonts_inbuilt">Innebygd</string>
@@ -63,11 +62,10 @@
     <string name="title_top_artists">Beste artistar</string>
     <string name="title_top_albums">Beste album</string>
     <string name="title_lyric_providers">Songtekstleverandørar</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="title_link_confirmation">Forlet Wave</string>
     <string name="title_audio_effects">Ljodeffektar</string>
     <string name="title_chat">Chat</string>
-    <string name="subtitle_appearance">Tema, fargar, oppsett, appikon</string>
+    <string name="subtitle_appearance">Tema, fargar, oppsett</string>
     <string name="subtitle_now_playing">Tilpass visningane for «spelast no» og songtekstar</string>
     <string name="subtitle_bottom_app_bar">Tilpass botnlinja og minispelaren</string>
     <string name="subtitle_playback">Ljodeffektar og oppførsel scrobbling</string>

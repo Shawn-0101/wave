@@ -337,7 +337,6 @@ class ExoStateHolder : KoinComponent {
 			sessionManager,
 			storageManager
 		)
-		// The activity itself, not the launcher alias: switching the app icon disables that alias.
 		val sessionIntent = Intent(context, MainActivity::class.java).apply {
 			flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or
 				Intent.FLAG_ACTIVITY_CLEAR_TOP

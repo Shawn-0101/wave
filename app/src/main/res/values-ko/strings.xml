@@ -27,7 +27,6 @@
     <string name="title_radios">라디오</string>
     <string name="title_all">모두</string>
     <string name="title_similar_artists">비슷한 아티스트</string>
-    <string name="title_discord_server">Discord 서버</string>
     <string name="title_shares">공유</string>
     <string name="title_choose_font">어플리케이션 폰트</string>
     <string name="title_fonts_inbuilt">빌트인</string>
@@ -59,10 +58,9 @@
     <string name="title_top_artists">인기 아티스트</string>
     <string name="title_top_albums">인기 앨범</string>
     <string name="title_lyric_providers">가사 제공자</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="title_link_confirmation">Wave을 떠나고 있어요</string>
     <string name="title_audio_effects">오디오 이펙트</string>
-    <string name="subtitle_appearance">테마, 색상, 레이아웃, 앱 아이콘</string>
+    <string name="subtitle_appearance">테마, 색상, 레이아웃</string>
     <string name="subtitle_now_playing">재생 중 &amp; 가사 보기 설정</string>
     <string name="subtitle_bottom_app_bar">하단 바 &amp; 미니 플레이어 설정</string>
     <string name="subtitle_data_storage">동기화, 캐싱, 데이터 사용</string>
@@ -140,6 +138,5 @@
     <string name="info_repeat_off">반복 꺼짐</string>
     <string name="info_repeat_one">한번만 반복</string>
     <string name="info_repeat_all">모두 반복</string>
-    <string name="info_app_icon">앱 아이콘을 변경하면 Android의 정책 때문에 앱이 종료돼요. 런처가 동적으로 아이콘을 설정하면 어떤 아이콘은 동일해 보일 수 있어요.</string>
     <string name="info_equalizer_unsupported">기기가 이 기능을 지원하지 않아요.</string>
 </resources>

@@ -113,7 +113,6 @@ import paige.navic.ui.screen.settings.BottomBarScreen
 import paige.navic.ui.screen.settings.FontsScreen
 import paige.navic.ui.screen.settings.SettingsAboutScreen
 import paige.navic.ui.screen.settings.SettingsAlternativeAddressesScreen
-import paige.navic.ui.screen.settings.SettingsAppIconScreen
 import paige.navic.ui.screen.settings.SettingsAppearanceScreen
 import paige.navic.ui.screen.settings.SettingsConnectionOptionsScreen
 import paige.navic.ui.screen.settings.SettingsCustomHeadersScreen
@@ -478,9 +477,6 @@ private fun entryProvider(
 		}
 		entry<Screen.Settings.Logs> {
 			SettingsLogsScreen()
-		}
-		entry<Screen.Settings.AppIcon>(metadata = detailPane("settings")) {
-			SettingsAppIconScreen()
 		}
 		entry<Screen.Settings.Equalizer> {
 			SettingsEqualizerScreen()

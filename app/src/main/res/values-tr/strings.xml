@@ -24,7 +24,7 @@
 	<string name="title_fonts_inbuilt">Dahili</string>
 	<string name="title_more_by_artist">%1$s - Diğer Parçalar</string>
 	<string name="title_genres">Türler</string>
-	<string name="subtitle_appearance">Temalar,renkler,düzen,uygulama simgesi</string>
+	<string name="subtitle_appearance">Temalar,renkler,düzen</string>
 	<string name="subtitle_now_playing">Söz görünümü ve şimdi oynayanı özelleştirin</string>
 	<string name="subtitle_bottom_app_bar">Alt oynatıcıyı ve gezinme çubuğunu özelleştirin</string>
 	<string name="subtitle_about">Uygulama bilgisi, sürüm, güncellemeler, lisanslar</string>
@@ -259,7 +259,6 @@
 	<string name="option_mini_player_progress_style">Mini oynatıcı ilerleme stili</string>
 	<string name="info_no_genres">Tür yok</string>
 	<string name="title_starred">Yıldızlı</string>
-	<string name="title_discord_server">Discord sunucusu</string>
 	<string name="title_library_download">Bütün kütüphaneyi indir</string>
 	<string name="title_network">Ağ</string>
 	<string name="title_streaming_quality">Yayın kalitesi</string>
@@ -270,7 +269,6 @@
 	<string name="title_palette">Renk Paleti</string>
 	<string name="title_theme_mode">Tema modu</string>
 	<string name="title_account">Hesap</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="subtitle_app_icon_designer">%1$s Tarafından tasarlanmıştır</string>
 	<string name="option_off">Kapalı</string>
 	<string name="option_now_playing_song_info">Teknik müzik bilgisini göster</string>
@@ -389,7 +387,6 @@
 	<string name="action_trigger_sync">Manuel senkronizasyonu başlat</string>
 	<string name="info_streaming_quality">Daha yüksek kaliteli ön ayarlar daha fazla veri kullanır. Kod dönüştürme işlemi, yükleme sürelerini ciddi şekilde etkileyebilir ve şarkı sözlerinin senkronizasyonunun bozulmasına neden olabilir. Herhangi bir sorunla karşılaşırsanız “Kayıpsız” seçeneğini seçin.</string>
 	<string name="info_download_quality">Daha yüksek kaliteli ön ayarlar daha fazla depolama alanı ve veri tüketir. Kod dönüştürme işlemi indirme sürelerini uzatabilir. Herhangi bir sorunla karşılaşırsanız “Kayıpsız” seçeneğini seçin.</string>
-	<string name="info_app_icon">Uygulama simgesini değiştirmek Wave\'i kapatacaktır çünkü Android bunu gerektirir. Başlatıcınız (launcher) simge renklerini dinamik olarak temalıyorsa, bazı simgeler ana ekranınızda aynı görünebilir.</string>
 	<string name="info_lyric_provider_disclaimer">LRCLIB ve/veya LyricsPlus’ı etkinleştirdiğinizde, harici ve bağlantılı olmayan web hizmetlerine istekler gönderilecektir.</string>
 	<string name="title_link_confirmation">Waveden ayrıl</string>
 	<string name="subtitle_dynamic_theming">Albüm ve sanatçı sayfalarını kapak resmine göre dinamik olarak temalandır</string>

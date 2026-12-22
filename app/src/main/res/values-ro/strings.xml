@@ -27,7 +27,6 @@
 	<string name="title_radios">Radiouri</string>
 	<string name="title_all">Toate</string>
 	<string name="title_similar_artists">Artiști similari</string>
-	<string name="title_discord_server">Server Discord</string>
 	<string name="title_shares">Partajari</string>
 	<string name="title_choose_font">Fontul aplicației</string>
 	<string name="title_fonts_inbuilt">încorporat</string>
@@ -57,9 +56,8 @@
 	<string name="title_account">Cont</string>
 	<string name="title_track_info">Informații piesă</string>
 	<string name="title_lyric_providers">Furnizori de versuri</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="title_link_confirmation">Părăsirea Wave</string>
-	<string name="subtitle_appearance">Teme, culori, layout, iconița aplicației</string>
+	<string name="subtitle_appearance">Teme, culori, layout</string>
 	<string name="subtitle_now_playing">Personalizați vederile pentru redare și versuri</string>
 	<string name="subtitle_bottom_app_bar">Personalizați bara de jos și miniplayerul</string>
 	<string name="subtitle_playback">Efecte audio și comportament, scrobbling</string>
@@ -401,7 +399,6 @@
 	<string name="info_repeat_off">Repetare oprită</string>
 	<string name="info_repeat_one">Repetați una</string>
 	<string name="info_repeat_all">Repetați toate</string>
-	<string name="info_app_icon">Schimbarea pictogramei aplicației va închide Wave, deoarece Android necesită acest lucru. Unele iconițe pot arăta identic pe ecranul principal dacă lansatorul aplică dinamic teme de culoare al iconiței.</string>
 	<string name="info_lyric_provider_disclaimer">Activarea LRCLIB și/sau LyricsPlus va trimite cereri către servicii web externe și neafiliate cu Wave.</string>
 	<string name="info_dynamic_replay_gain">ReplayGain Dinamic</string>
 </resources>

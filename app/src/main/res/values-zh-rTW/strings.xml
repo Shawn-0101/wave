@@ -10,7 +10,6 @@
 	<string name="title_developer">開發者選項</string>
 	<string name="title_about">關於</string>
 	<string name="title_all">所有</string>
-	<string name="title_discord_server">Discord 伺服器</string>
 	<string name="title_fonts_inbuilt">內建</string>
 	<string name="title_direction">方向</string>
 	<string name="title_confirm">確認</string>
@@ -20,7 +19,6 @@
 	<string name="title_wifi">Wi-Fi</string>
 	<string name="title_logs">紀錄</string>
 	<string name="title_account">帳號</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="subtitle_playlist">播放清單</string>
 	<string name="title_data_storage">資料與儲存</string>
 	<string name="title_appearance">外觀</string>

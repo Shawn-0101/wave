@@ -16,7 +16,6 @@ import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.AnimationStyle
-import paige.navic.domain.model.settings.AppIconVariant
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
@@ -50,7 +49,6 @@ class PreferenceManager(
 	settings: KmpSettings
 ) : BasePreferenceManager(settings) {
 	var queueInfoType by (preference(QueueInfoType.Full))
-	var appIconVariant by preference(AppIconVariant.Default)
 	var font by preference(FontOption.GoogleSans)
 	var fontPath by preference("")
 	var animationStyle by preference(AnimationStyle.Expressive)

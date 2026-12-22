@@ -54,7 +54,7 @@
 	<string name="title_theme_mode">Motyw</string>
 	<string name="title_account">Konto</string>
 	<string name="title_track_info">O utworze</string>
-	<string name="subtitle_appearance">Motywy, kolory, układ, ikona apliacji</string>
+	<string name="subtitle_appearance">Motywy, kolory, układ</string>
 	<string name="subtitle_now_playing">Dostosuj widok odtwarzanego utworu i napisów na pełnym ekranie</string>
 	<string name="subtitle_bottom_app_bar">Dostosuj dolny pasek i miniodtwarzacz</string>
 	<string name="subtitle_playback">Ustawienia audio, scrobbling i teksty</string>
@@ -369,11 +369,8 @@
 	<string name="info_repeat_off">Zapętlanie wyłączone</string>
 	<string name="info_repeat_one">Zapętl jeden</string>
 	<string name="info_repeat_all">Zapętl wszystkie</string>
-	<string name="info_app_icon">Zmiana ikony aplikacji zamknie Wave z uwagi na wymogi Androida. Niektóre ikony mogą wyglądać identycznie na twoim ekranie startowym jeżeli twój launcher dynamicznie zmienia kolory ikon.</string>
 	<string name="option_cover_art_action_show_lyrics">Pokaż tekst</string>
 	<string name="option_cover_art_action_disabled">Wyłączone</string>
-	<string name="title_discord_server">Serwer Discord</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="title_link_confirmation">Wyjście z Wave</string>
 	<string name="action_visit_site">Odwiedź stronę</string>
 	<string name="notice_link_confirmation">Ten link zabierze Ciebie do następującej strony:</string>

@@ -104,24 +104,13 @@ fun SettingsAppearanceScreen() {
 					SegmentedListItem(
 						shapes = SegmentedListItemDefaults.segmentedShapes(
 							index = 1,
-							count = 3
+							count = 2
 						),
 						onClick = dropUnlessResumed {
 							backStack.add(Screen.Settings.Themes)
 						},
 						content = { Text(stringResource(R.string.option_choose_theme)) },
 						supportingContent = { Text(stringResource(preferenceManager.theme.title)) }
-					)
-					SegmentedListItem(
-						shapes = SegmentedListItemDefaults.segmentedShapes(
-							index = 2,
-							count = 3
-						),
-						onClick = dropUnlessResumed {
-							backStack.add(Screen.Settings.AppIcon)
-						},
-						content = { Text(stringResource(R.string.option_choose_app_icon)) },
-						supportingContent = { Text(preferenceManager.appIconVariant.name) }
 					)
 				}
 

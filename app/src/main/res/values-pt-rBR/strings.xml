@@ -280,7 +280,6 @@
     <string name="title_advanced">Transcodificação avançada</string>
     <string name="option_off">Desligado</string>
     <string name="option_offline_mode_forced">Forçado</string>
-    <string name="title_discord_server">Servidor do Discord</string>
     <string name="option_dynamic_theming">Tema dinâmico</string>
     <string name="action_configure_lyric_providers">Configurar provedores de letras</string>
     <string name="subtitle_configure_lyric_providers">Selecionar de onde obter as letras</string>
@@ -294,7 +293,6 @@
     <string name="info_repeat_off">Repetir desativado</string>
     <string name="info_repeat_one">Repetir atual</string>
     <string name="info_repeat_all">Repetir todas</string>
-    <string name="info_app_icon">Alterar o ícone do aplicativo irá fechar o Wave, pois isso é uma exigência do Android. Talvez alguns ícones pareçam idênticos na sua tela inicial se o seu launcher aplica temas dinâmicos no ícone.</string>
     <string name="info_lyric_provider_disclaimer">Ativar o LRCLIB e/ou o LyricsPlus irá fazer requisições a serviços externos e não afiliados.</string>
     <string name="option_cover_art_quality">Qualidade da capa</string>
     <string name="option_stream_custom_quality">Usar qualidade alternativa para streaming</string>
@@ -394,7 +392,6 @@
     <string name="action_sleep_timer_queue_enabled">Timer de repouso - fim da fila</string>
     <string name="title_sleep_timer_time">Tempo</string>
     <string name="action_sleep_timer_queue">Parar no final da fila atual</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="title_audio_effects">Efeitos de áudio</string>
     <string name="subtitle_audio_effects">Ajuste o som da música</string>
     <string name="option_replaygain_mode">Modo do ReplayGain</string>

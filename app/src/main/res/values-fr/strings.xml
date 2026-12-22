@@ -20,7 +20,7 @@
 	<string name="title_all">Tout</string>
 	<string name="title_similar_artists">Artistes similaires</string>
 	<string name="title_shares">Partages</string>
-	<string name="subtitle_appearance">Thèmes, couleurs, mise en page, icône de l\'application</string>
+	<string name="subtitle_appearance">Thèmes, couleurs, mise en page</string>
 	<string name="subtitle_now_playing">Personnalisez l\'affichage de la lecture en cours et des paroles</string>
 	<string name="subtitle_bottom_app_bar">Personnalisez la barre de navigation et le lecteur</string>
 	<string name="subtitle_about">Infos sur l\'application, version, mises à jour, licenses</string>
@@ -363,7 +363,6 @@
 	<string name="action_open_settings">Ouvrir les paramètres</string>
 	<string name="notice_local_network_denied">Permission refusée</string>
 	<string name="info_download_quality">Les préréglages de meilleure qualité occupent davantage d\'espace de stockage et de données. Le transcodage peut allonger les délais de téléchargement. Sélectionnez « Sans perte » si vous rencontrez des problèmes.</string>
-	<string name="info_app_icon">Android requiert de fermer Wave afin de changer l\'icône de l\'application . Certaines icônes peuvent sembler identique sur votre écran d\'accueil si votre lanceur d\'application modifie dynamiquement la couleur des icônes.</string>
 	<string name="option_cover_art_action">Appui sur l\'illustration de couverture</string>
 	<string name="option_cover_art_action_disabled">Désactivé</string>
 	<string name="option_cover_art_action_show_lyrics">Montrer les paroles</string>
@@ -375,9 +374,7 @@
 	<string name="info_external_song">Externe</string>
 	<string name="info_external_song_description">Cette chanson a été marquée comme externe par votre serveur, il se peut donc que vous ne puissiez pas l\'écouter.</string>
 	<string name="action_reset">Réinitialiser</string>
-	<string name="title_discord_server">Serveur Discord</string>
 	<string name="title_lyric_providers">Fournisseur de paroles</string>
-	<string name="title_codeberg">Codeberg</string>
 	<string name="subtitle_configure_lyric_providers">Choisir d\'où les paroles sont récupérées</string>
 	<string name="title_link_confirmation">Sortir de Wave</string>
 	<plurals name="count_minutes_ago">

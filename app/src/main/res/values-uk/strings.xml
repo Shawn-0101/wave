@@ -27,7 +27,6 @@
     <string name="title_radios">Радіостанції</string>
     <string name="title_all">Усі</string>
     <string name="title_similar_artists">Схожі виконавці</string>
-    <string name="title_discord_server">Сервер Discord</string>
     <string name="title_shares">Спільні посилання</string>
     <string name="title_choose_font">Шрифт додатку</string>
     <string name="title_fonts_inbuilt">Вбудовані</string>
@@ -57,9 +56,8 @@
     <string name="title_account">Обліковий запис</string>
     <string name="title_track_info">Відомості про композицію</string>
     <string name="title_lyric_providers">Джерела текстів пісень</string>
-    <string name="title_codeberg">Codeberg</string>
     <string name="title_link_confirmation">Перехід на зовнішній сайт</string>
-    <string name="subtitle_appearance">Теми, кольори, компонування та значок додатку</string>
+    <string name="subtitle_appearance">Теми, кольори, компонування</string>
     <string name="subtitle_now_playing">Налаштування екранів відтворення та тексту пісні</string>
     <string name="subtitle_bottom_app_bar">Налаштування нижньої панелі та мініпрогравача</string>
     <string name="subtitle_playback">Звукові ефекти, поведінка відтворення та скроблінг</string>
@@ -412,7 +410,6 @@
     <string name="info_repeat_off">Повтор вимкнено</string>
     <string name="info_repeat_one">Повтор однієї композиції</string>
     <string name="info_repeat_all">Повтор усіх композицій</string>
-    <string name="info_app_icon">Після зміни значка Wave закриється — цього вимагає Android. Якщо ваш лаунчер автоматично змінює кольори значків відповідно до теми, деякі варіанти на головному екрані можуть виглядати однаково.</string>
     <string name="info_lyric_provider_disclaimer">Якщо увімкнути LRCLIB та/або LyricsPlus, додаток надсилатиме запити до сторонніх вебсервісів, не пов’язаних із Wave.</string>
     <string name="action_scroll_down">Прокрутити вниз</string>
     <string name="title_audio_effects">Аудіоефекти</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-	<background android:drawable="@drawable/ic_launcher_background" />
-	<foreground android:drawable="@drawable/ic_launcher_painted_foreground" />
-	<monochrome android:drawable="@drawable/ic_launcher_foreground" />
+	<background>
+		<color android:color="#1C1C20" />
+	</background>
+	<foreground android:drawable="@drawable/ic_launcher_wave" />
 </adaptive-icon>

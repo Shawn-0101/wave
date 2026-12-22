@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.lyrics.dialog
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +83,6 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.ui.component.sheet.ColorPickerSheet
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.icons.Icons
-import paige.navic.ui.icons.brand.Navic
 import paige.navic.ui.icons.outlined.Check
 import paige.navic.ui.icons.outlined.Picker
 import paige.navic.ui.icons.outlined.Share
@@ -234,10 +235,10 @@ fun LyricsShareSheet(
 						verticalAlignment = Alignment.CenterVertically,
 						modifier = Modifier.fillMaxWidth()
 					) {
-						Icon(
-							imageVector = Icons.Brand.Navic,
+						Image(
+							painter = painterResource(R.drawable.logo_wave),
 							contentDescription = null,
-							modifier = Modifier.size(24.dp)
+							modifier = Modifier.size(24.dp).clip(MaterialTheme.shapes.extraSmall)
 						)
 						Spacer(modifier = Modifier.size(8.dp))
 						Text(

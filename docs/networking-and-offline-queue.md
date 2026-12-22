@@ -1,6 +1,6 @@
 # Networking and the offline queue
 
-How Navic Wave talks to the music server, and how changes made offline reach it.
+How Wave talks to the music server, and how changes made offline reach it.
 Read this before you change anything in `util/network`, `database/queue` or `domain/sync`.
 
 ## HTTP clients

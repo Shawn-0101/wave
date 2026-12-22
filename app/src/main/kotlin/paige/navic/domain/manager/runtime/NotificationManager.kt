@@ -146,7 +146,7 @@ class NotificationManager(
 			}
 		return NotificationCompat.Builder(context, channelId)
 			.setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)
-			.setSmallIcon(R.drawable.ic_navic)
+			.setSmallIcon(R.drawable.ic_notification)
 			.setContentTitle(title)
 			.setContentText(message)
 			.setPriority(NotificationCompat.PRIORITY_LOW)

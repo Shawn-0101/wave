@@ -10,7 +10,7 @@ enum class AppIconVariant(
 	val activityName: String,
 	val designer: String
 ) {
-	Default("MainActivityDefault", designer = "paige"),
+	Default("MainActivityDefault", designer = "Shawn-0101"),
 	Inverted("MainActivityInverted", designer = "paige"),
 	Jam("MainActivityJam", designer = "paige")
 }

@@ -1,9 +1,9 @@
-# Navic Wave
+# Wave
 
 **An unofficial fork of [Navic](https://codeberg.org/paige/Navic) by paige.**
 
 Navic is a modern (Open)Subsonic music streaming app for Android. All credit for the
-original app goes to paige and the Navic contributors. Navic Wave is a personal fork that adds
+original app goes to paige and the Navic contributors. Wave is a personal fork that adds
 ListenBrainz recommendations, player visuals and a set of fixes on top of it.
 
 > [!IMPORTANT]
@@ -37,6 +37,8 @@ git history after that commit. In summary:
 
 The app installs side by side with Navic, as `paige.navic.wave`.
 
+The logo is by [Shawn-0101](https://github.com/Shawn-0101).
+
 ## Building
 
 See [BUILDING.md](../.forgejo/BUILDING.md). Clone with `--recurse-submodules`.
@@ -46,7 +48,7 @@ Before you change network, sync or queue code, read
 
 ## License
 
-Navic Wave is licensed under the **GNU General Public License v3.0 only**, the same license as
+Wave is licensed under the **GNU General Public License v3.0 only**, the same license as
 Navic. See [LICENSE](../LICENSE). The original copyright notices are kept in the source files.
 
 Bundled libraries and fonts keep their own licenses:

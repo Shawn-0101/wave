@@ -78,7 +78,7 @@ class ExoPlaybackService : MediaSessionService(), KoinComponent {
 				setChannelName(R.string.media_session_channel_name)
 			}.build()
 			.apply {
-				setSmallIcon(R.drawable.ic_navic)
+				setSmallIcon(R.drawable.ic_notification)
 			}
 
 		setMediaNotificationProvider(notificationProvider)

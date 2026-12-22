@@ -11,7 +11,11 @@ import dev.zt64.subsonic.api.model.SubsonicException
 import kotlinx.coroutines.CancellationException
 import paige.navic.R
 import paige.navic.database.dao.SyncActionDao
+import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
+import paige.navic.database.queue.ActionType
+import paige.navic.database.queue.QueueDao
+import paige.navic.database.queue.QueuedAction
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.util.Logger
@@ -19,92 +23,121 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-/**
- * A generic server error on one action: keep it queued for the next run and send the rest now.
- * An action still failing [GENERIC_ERROR_GIVE_UP] after its first failure is dropped like a rejected one.
- */
-internal fun isSkippableSyncError(e: Throwable, failingSince: Instant, now: Instant): Boolean =
-	e is SubsonicException && e.code == SubsonicErrorCode.GENERIC && now - failingSince < GENERIC_ERROR_GIVE_UP
-
-internal val GENERIC_ERROR_GIVE_UP = 7.days
-
-/**
- * True when the server rejected this one action for good (gone, not allowed, bad request),
- * so retrying can never succeed. Auth/version/licence errors affect every action, so those
- * keep the queue and are retried once the account is fixed. GENERIC (code 0) can also be a
- * passing failure, so [isSkippableSyncError] is checked first.
- */
-internal fun isPermanentSyncError(e: Throwable): Boolean =
+/** The server refused this one action (gone, not allowed, bad request): sending it again cannot help. */
+internal fun isRejectedForGood(e: Throwable): Boolean =
 	e is SubsonicException && e.code in setOf(
-		SubsonicErrorCode.GENERIC,
 		SubsonicErrorCode.REQUIRED_PARAMETER_MISSING,
 		SubsonicErrorCode.UNAUTHORIZED,
 		SubsonicErrorCode.DATA_NOT_FOUND
 	)
 
+/**
+ * A change that keeps failing while the server answers is given up only when it is both often
+ * tried and old, so a server that cannot write for a while (full disk, locked database) loses nothing.
+ */
+internal fun isGivenUp(attempts: Int, queuedAt: Instant, now: Instant): Boolean =
+	attempts >= 10 && now - queuedAt >= 7.days
+
+/** The old queue table's rows in the new queue's form. */
+internal fun SyncActionEntity.toQueued(account: String): QueuedAction {
+	val rating = actionType.name.removePrefix("STAR_").toIntOrNull()
+	val type = when {
+		rating != null -> ActionType.RATE
+		actionType == SyncActionType.STAR -> ActionType.STAR
+		actionType == SyncActionType.UNSTAR -> ActionType.UNSTAR
+		actionType == SyncActionType.SCROBBLE -> ActionType.SCROBBLE
+		else -> ActionType.DELETE_PLAYLIST
+	}
+	return QueuedAction(account = account, type = type, itemId = itemId, value = rating, time = time, legacyId = id)
+}
+
 class SyncActionProcessor(
-	private val syncDao: SyncActionDao,
+	private val queueDao: QueueDao,
+	private val legacyDao: SyncActionDao,
 	private val sessionManager: SessionManager,
 	private val snackBarManager: SnackBarManager
 ) {
-	suspend fun processPending(): Result<Unit> {
-		val skipped = mutableSetOf<Int>()
-		try {
-			while (true) {
-				val actions = syncDao.getPendingActions().filter { it.id !in skipped }
-				if (actions.isEmpty()) return Result.success(Unit)
+	enum class Outcome { DONE, OFFLINE }
 
-				for ((id, actionType, itemId, time, firstFailedAt) in actions) {
-					try {
-						when (actionType) {
-							SyncActionType.STAR -> sessionManager.api.star(itemId)
-							SyncActionType.UNSTAR -> sessionManager.api.unstar(itemId)
-							SyncActionType.DELETE_PLAYLIST ->
-								sessionManager.api.deletePlaylist(itemId)
+	/**
+	 * Sends the queue in order. Offline (the server does not answer a ping), nothing changes.
+	 * Otherwise every action is sent once: a failed one counts an attempt, waits for the next
+	 * drain (a new change, or the hourly sync), and the rest still go.
+	 */
+	suspend fun drain(): Outcome {
+		val account = sessionManager.accountId ?: return Outcome.DONE
+		importLegacy(account)
+		if (queueDao.nextPending(account, 0) == null) return Outcome.DONE
+		if (!serverReachable()) return Outcome.OFFLINE
 
-							SyncActionType.SCROBBLE -> sessionManager.api.scrobble(
-								itemId,
-								submission = true,
-								time = time
-							)
-
-							SyncActionType.STAR_0 -> sessionManager.api.setRating(itemId, 0)
-							SyncActionType.STAR_1 -> sessionManager.api.setRating(itemId, 1)
-							SyncActionType.STAR_2 -> sessionManager.api.setRating(itemId, 2)
-							SyncActionType.STAR_3 -> sessionManager.api.setRating(itemId, 3)
-							SyncActionType.STAR_4 -> sessionManager.api.setRating(itemId, 4)
-							SyncActionType.STAR_5 -> sessionManager.api.setRating(itemId, 5)
-						}
-					} catch (e: CancellationException) {
-						throw e
-					} catch (e: Exception) {
-						val now = Clock.System.now()
-						if (firstFailedAt == null && isSkippableSyncError(e, now, now)) syncDao.markFailing(id, now)
-						if (isSkippableSyncError(e, firstFailedAt ?: now, now)) {
-							skipped += id
-							Logger.w("SyncActionProcessor", "Server error on $actionType for $itemId, kept for the next sync", e)
-							continue
-						}
-						if (!isPermanentSyncError(e)) throw e
-						// drop it so it can't block every later action in the queue
-						syncDao.removeAction(id)
-						Logger.e("SyncActionProcessor", "Server rejected $actionType for $itemId, dropped", e)
-						snackBarManager.notify(R.string.notice_sync_action_rejected)
-						continue
+		var after = 0L
+		while (true) {
+			val action = queueDao.nextPending(account, after) ?: return Outcome.DONE
+			after = action.id
+			try {
+				send(action)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				when {
+					isRejectedForGood(e) -> reject(action, e)
+					!serverReachable() -> {
+						Logger.w(TAG, "Server stopped answering; ${action.type} for ${action.itemId} kept", e)
+						return Outcome.OFFLINE
 					}
-
-					syncDao.removeAction(id)
-					Logger.i(
-						"SyncActionProcessor",
-						"Successfully synced $actionType for $itemId"
-					)
+					isGivenUp(action.attempts + 1, action.time, Clock.System.now()) -> reject(action, e)
+					else -> {
+						queueDao.countAttempt(action.id)
+						Logger.w(TAG, "${action.type} for ${action.itemId} failed, kept for a later run", e)
+					}
 				}
+				continue
 			}
-		} catch (e: CancellationException) {
-			throw e
-		} catch (e: Exception) {
-			Logger.e("SyncActionProcessor", "Network failed. Action left in queue.", e)
-			return Result.failure(e)
+			if (action.slot == null) queueDao.remove(action.id) else queueDao.ack(action.id, Clock.System.now())
+			Logger.i(TAG, "Sent ${action.type} for ${action.itemId}")
 		}
+	}
+
+	/** Drops acknowledged changes once a library pull that started after them is stored. */
+	suspend fun forgetAcked(pullStart: Instant) {
+		sessionManager.accountId?.let { queueDao.forgetAcked(it, pullStart) }
+	}
+
+	private suspend fun send(action: QueuedAction) {
+		val api = sessionManager.api
+		when (action.type) {
+			ActionType.STAR -> api.star(action.itemId)
+			ActionType.UNSTAR -> api.unstar(action.itemId)
+			ActionType.RATE -> api.setRating(action.itemId, action.value ?: 0)
+			ActionType.SCROBBLE -> api.scrobble(action.itemId, submission = true, time = action.time)
+			ActionType.DELETE_PLAYLIST -> api.deletePlaylist(action.itemId)
+		}
+	}
+
+	private suspend fun reject(action: QueuedAction, e: Exception) {
+		queueDao.remove(action.id)
+		Logger.e(TAG, "Server rejected ${action.type} for ${action.itemId}, dropped", e)
+		snackBarManager.notify(R.string.notice_sync_action_rejected)
+	}
+
+	private suspend fun serverReachable(): Boolean = try {
+		sessionManager.api.ping()
+		true
+	} catch (e: CancellationException) {
+		throw e
+	} catch (_: Exception) {
+		false
+	}
+
+	/** Moves rows from the queue table of older versions; safe to repeat after a crash. */
+	private suspend fun importLegacy(account: String) {
+		val legacy = legacyDao.getPendingActions()
+		if (legacy.isEmpty()) return
+		queueDao.importAll(legacy.map { it.toQueued(account) })
+		legacyDao.clearAllActions()
+	}
+
+	private companion object {
+		const val TAG = "SyncActionProcessor"
 	}
 }

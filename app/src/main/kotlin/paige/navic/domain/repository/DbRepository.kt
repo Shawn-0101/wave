@@ -7,6 +7,7 @@
 package paige.navic.domain.repository
 
 import androidx.room3.concurrent.AtomicInt
+import androidx.room3.withWriteTransaction
 import dev.zt64.subsonic.api.model.SubsonicException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -20,6 +21,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import paige.navic.R
+import paige.navic.database.CacheDatabase
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
 import paige.navic.database.dao.GenreDao
@@ -27,21 +29,23 @@ import paige.navic.database.dao.LyricDao
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.RadioDao
 import paige.navic.database.dao.SongDao
-import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.AlbumEntity
 import paige.navic.database.entity.ArtistEntity
 import paige.navic.database.entity.PlaylistEntity
 import paige.navic.database.entity.PlaylistSongCrossRef
 import paige.navic.database.entity.SongEntity
-import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
+import paige.navic.database.queue.ActionType
+import paige.navic.database.queue.QueueDao
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainArtist
 import paige.navic.util.Logger
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Instant
 import dev.zt64.subsonic.api.model.Album as ApiAlbum
 import dev.zt64.subsonic.api.model.AlbumListType as ApiAlbumListType
 import dev.zt64.subsonic.api.model.Playlist as ApiPlaylist
@@ -54,7 +58,8 @@ class DbRepository(
 	private val artistDao: ArtistDao,
 	private val radioDao: RadioDao,
 	private val lyricDao: LyricDao,
-	private val syncDao: SyncActionDao,
+	private val cacheDatabase: CacheDatabase,
+	private val queueDao: QueueDao,
 	private val sessionManager: SessionManager,
 	private val downloadManager: DownloadManager,
 	private val preferenceManager: PreferenceManager
@@ -81,7 +86,6 @@ class DbRepository(
 		artistDao.clearAllArtists()
 		radioDao.clearAllRadios()
 		lyricDao.clearAllLyrics()
-		syncDao.clearAllActions()
 		Logger.i("DbRepository", "Database wiped completely.")
 	}
 
@@ -89,17 +93,12 @@ class DbRepository(
 		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
 	): Result<Unit> = runDbOp {
 		coroutineScope {
-			val progressCallback = suspend { progress: Float, message: Int ->
-				Logger.i("DbRepository", "$progress message=$message")
-				onProgress(progress, message)
-			}
+			onProgress(0.0f, R.string.info_syncing)
 
-			progressCallback(0.0f, R.string.info_syncing)
-
-			progressCallback(0.01f, R.string.info_syncing_genres)
+			onProgress(0.01f, R.string.info_syncing_genres)
 			syncGenres().getOrThrow()
 
-			progressCallback(0.02f, R.string.info_syncing_radios)
+			onProgress(0.02f, R.string.info_syncing_radios)
 			try {
 				syncRadios().getOrThrow()
 			} catch (ex: SubsonicException) {
@@ -110,10 +109,10 @@ class DbRepository(
 				)
 			}
 
-			progressCallback(0.04f, R.string.info_syncing_artists)
+			onProgress(0.04f, R.string.info_syncing_artists)
 			syncArtists().getOrThrow()
 
-			progressCallback(0.07f, R.string.info_syncing_playlists)
+			onProgress(0.07f, R.string.info_syncing_playlists)
 			val playlists = syncPlaylists().getOrThrow()
 
 			val validAlbumIds = mutableSetOf<String>()
@@ -121,7 +120,7 @@ class DbRepository(
 
 			val libraryResult = syncLibrarySongs { localProgress, message ->
 				val globalProgress = 0.10f + (localProgress * 0.65f)
-				progressCallback(globalProgress, message)
+				onProgress(globalProgress, message)
 			}.getOrThrow()
 
 			validAlbumIds.addAll(libraryResult.first)
@@ -140,7 +139,7 @@ class DbRepository(
 
 							val done = completedPlaylists.incrementAndGet()
 							val globalProgress = 0.75f + (0.25f * (done.toFloat() / totalPlaylists))
-							progressCallback(globalProgress, R.string.info_syncing_playlists)
+							onProgress(globalProgress, R.string.info_syncing_playlists)
 							playlistSongIds
 						}
 					}
@@ -160,9 +159,8 @@ class DbRepository(
 			val waitingAlbums = waiting.mapNotNull { songDao.getSongById(it)?.belongsToAlbumId }
 			albumDao.deleteObsoleteAlbums(validAlbumIds + waitingAlbums)
 			songDao.deleteObsoleteSongs(validSongIds + waiting)
-			reapplyPendingActions()
 
-			progressCallback(1.0f, R.string.info_syncing_finished)
+			onProgress(1.0f, R.string.info_syncing_finished)
 		}
 	}
 
@@ -173,6 +171,7 @@ class DbRepository(
 		var offset = 0
 		val allAlbumSummaries = mutableListOf<ApiAlbum>()
 
+		val readStart = Clock.System.now()
 		onProgress(0.0f, R.string.info_syncing_albums)
 		while (true) {
 			val batch =
@@ -260,8 +259,10 @@ class DbRepository(
 					}
 
 					if (albumBatch.size >= dbChunkSize || songBatch.size >= 1500) {
-						albumDao.insertAlbums(albumBatch)
-						songDao.insertSongs(songBatch)
+						writeServerRows(readStart) {
+							albumDao.insertAlbums(albumBatch)
+							songDao.insertSongs(songBatch)
+						}
 
 						finalSongsSynced += songBatch.size
 						albumBatch.clear()
@@ -270,8 +271,10 @@ class DbRepository(
 				}
 
 				if (albumBatch.isNotEmpty() || songBatch.isNotEmpty()) {
-					if (albumBatch.isNotEmpty()) albumDao.insertAlbums(albumBatch)
-					if (songBatch.isNotEmpty()) songDao.insertSongs(songBatch)
+					writeServerRows(readStart) {
+						if (albumBatch.isNotEmpty()) albumDao.insertAlbums(albumBatch)
+						if (songBatch.isNotEmpty()) songDao.insertSongs(songBatch)
+					}
 					finalSongsSynced += songBatch.size
 				}
 			}
@@ -287,20 +290,21 @@ class DbRepository(
 	}
 
 	suspend fun syncPlaylists(): Result<List<PlaylistEntity>> = runDbOp {
-		val pendingDeletes = syncDao.getPendingActions()
-			.filter { it.actionType == SyncActionType.DELETE_PLAYLIST }
-			.map { it.itemId }
-			.toSet()
-		// a playlist deleted here but not yet on the server must not come back
-		val remotePlaylists = sessionManager.api.getPlaylists().filter { it.id !in pendingDeletes }
+		val readStart = Clock.System.now()
+		val deleted = queuedChanges(readStart)
+			.filter { it.type == ActionType.DELETE_PLAYLIST }
+			.mapTo(HashSet()) { it.itemId }
+		// a playlist deleted here, until the server's list no longer has it, must not come back
+		val remotePlaylists = sessionManager.api.getPlaylists().filter { it.id !in deleted }
 		val playlistEntities = remotePlaylists.map { it.toEntity() }
 		val validPlaylistIds = playlistEntities.map { it.playlistId }.toSet()
 
-		playlistEntities.chunked(dbChunkSize).forEach { chunk ->
-			playlistDao.insertPlaylists(chunk)
+		writeServerRows(readStart) {
+			playlistEntities.chunked(dbChunkSize).forEach { chunk ->
+				playlistDao.insertPlaylists(chunk)
+			}
+			playlistDao.deleteObsoletePlaylists(validPlaylistIds)
 		}
-
-		playlistDao.deleteObsoletePlaylists(validPlaylistIds)
 
 		Logger.i("DbRepository", "- Playlists Synced: ${playlistEntities.size} playlists found")
 
@@ -308,6 +312,7 @@ class DbRepository(
 	}
 
 	suspend fun syncPlaylistSongs(playlistId: String): Result<Set<String>> = runDbOp {
+		val readStart = Clock.System.now()
 		val playlist = try {
 			sessionManager.api.getPlaylist(playlistId)
 		} catch (e: Exception) {
@@ -322,18 +327,21 @@ class DbRepository(
 				throw e
 			}
 		}
-		writePlaylistSongs(playlist)
+		writeServerRows(readStart) { writePlaylistSongs(playlist) }
 	}
 
 	/** Fetches one playlist and stores it with its songs, e.g. right after the user changed it. */
 	suspend fun syncPlaylist(playlistId: String): Result<Unit> = runDbOp {
-		storePlaylist(sessionManager.api.getPlaylist(playlistId))
+		val readStart = Clock.System.now()
+		storePlaylist(sessionManager.api.getPlaylist(playlistId), readStart)
 	}
 
 	/** Stores a playlist the server just returned (row first: its REPLACE cascades the old songs). */
-	suspend fun storePlaylist(playlist: ApiPlaylist) {
-		playlistDao.insertPlaylist(playlist.toEntity())
-		writePlaylistSongs(playlist)
+	suspend fun storePlaylist(playlist: ApiPlaylist, readStart: Instant = Instant.DISTANT_PAST) {
+		writeServerRows(readStart) {
+			playlistDao.insertPlaylist(playlist.toEntity())
+			writePlaylistSongs(playlist)
+		}
 	}
 
 	private suspend fun writePlaylistSongs(playlist: ApiPlaylist): Set<String> {
@@ -355,35 +363,40 @@ class DbRepository(
 			playlistDao.deletePlaylistSongCrossRefs(playlistId)
 		}
 
-		reapplyPendingActions()
 		Logger.i("DbRepository", "- Playlist [$playlistId] synced: ${songEntities.size} songs")
 		return songIds
 	}
 
 	/**
-	 * Server rows overwrite local stars, ratings and deletes that are still queued;
-	 * put those queued changes back on top so the UI keeps showing what the user did.
+	 * Runs [write], which stores rows requested from the server at [readStart], and lays the user's queued changes over
+	 * them in the same transaction, so the library never shows the server's older state. A
+	 * change queued during [write] is either read here or written locally after this commits.
 	 */
-	suspend fun reapplyPendingActions() {
-		for (action in syncDao.getPendingActions()) {
-			val id = action.itemId
-			when (action.actionType) {
-				SyncActionType.STAR, SyncActionType.UNSTAR -> {
-					val at = action.time.takeIf { action.actionType == SyncActionType.STAR }
-					songDao.updateSongStarredAt(id, at)
-					albumDao.updateAlbumStarredAt(id, at)
-					artistDao.updateArtistStarredAt(id, at)
-				}
-				SyncActionType.DELETE_PLAYLIST -> playlistDao.deletePlaylist(id)
-				SyncActionType.SCROBBLE -> Unit
-				else -> {
-					val rating = action.actionType.name.removePrefix("STAR_").toInt().takeIf { it > 0 }
-					songDao.updateSongRating(id, rating)
-					albumDao.updateAlbumRating(id, rating)
+	suspend fun <T> writeServerRows(readStart: Instant, write: suspend () -> T): T = cacheDatabase.withWriteTransaction {
+		write().also {
+			for (action in queuedChanges(readStart)) {
+				val id = action.itemId
+				when (action.type) {
+					ActionType.STAR, ActionType.UNSTAR -> {
+						val at = action.time.takeIf { action.type == ActionType.STAR }
+						songDao.updateSongStarredAt(id, at)
+						albumDao.updateAlbumStarredAt(id, at)
+						artistDao.updateArtistStarredAt(id, at)
+					}
+					ActionType.RATE -> {
+						val rating = action.value?.takeIf { it > 0 }
+						songDao.updateSongRating(id, rating)
+						albumDao.updateAlbumRating(id, rating)
+					}
+					ActionType.DELETE_PLAYLIST -> playlistDao.deletePlaylist(id)
+					ActionType.SCROBBLE -> Unit
 				}
 			}
 		}
 	}
+
+	private suspend fun queuedChanges(readStart: Instant) =
+		sessionManager.accountId?.let { queueDao.overlay(it, readStart) }.orEmpty()
 
 	suspend fun syncGenres(): Result<Unit> = runDbOp {
 		val remoteGenres = sessionManager.api.getGenres()
@@ -398,6 +411,7 @@ class DbRepository(
 	}
 
 	suspend fun syncArtists(): Result<Unit> = runDbOp {
+		val readStart = Clock.System.now()
 		//val pageSize = 500
 		//var offset = 0
 		val artists = mutableListOf<ArtistEntity>()
@@ -430,10 +444,12 @@ class DbRepository(
 		artists.addAll(batch)
 		//}
 
-		artists.chunked(dbChunkSize).forEach { chunk ->
-			artistDao.insertArtists(chunk)
+		writeServerRows(readStart) {
+			artists.chunked(dbChunkSize).forEach { chunk ->
+				artistDao.insertArtists(chunk)
+			}
+			artistDao.deleteObsoleteArtists(artists.map { it.artistId }.toSet())
 		}
-		artistDao.deleteObsoleteArtists(artists.map { it.artistId }.toSet())
 
 		Logger.i("DbRepository", "- Artists Synced: ${artists.size} artists found")
 	}

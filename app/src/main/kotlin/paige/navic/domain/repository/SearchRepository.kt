@@ -13,9 +13,10 @@ import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.util.Logger
+import kotlin.time.Clock
 
 class SearchRepository(
 	private val albumDao: AlbumDao,
@@ -23,6 +24,7 @@ class SearchRepository(
 	private val songDao: SongDao,
 	private val playlistDao: PlaylistDao,
 	private val sessionManager: SessionManager,
+	private val dbRepository: DbRepository,
 	reachability: ReachabilityFlow
 ) {
 	val isReachable = reachability.isReachable
@@ -30,11 +32,14 @@ class SearchRepository(
 	suspend fun search(query: String): List<Any> {
 		return if (isReachable.value) {
 			try {
+				val readStart = Clock.System.now()
 				val data = sessionManager.api.searchID3(query)
 
-				albumDao.insertAlbumsIgnoringConflicts(data.albums.map { it.toEntity() })
-				artistDao.insertArtistsIgnoringConflicts(data.artists.map { it.toEntity() })
-				songDao.insertSongsIgnoringConflicts(data.songs.map { it.toEntity() })
+				dbRepository.writeServerRows(readStart) {
+					albumDao.insertAlbumsIgnoringConflicts(data.albums.map { it.toEntity() })
+					artistDao.insertArtistsIgnoringConflicts(data.artists.map { it.toEntity() })
+					songDao.insertSongsIgnoringConflicts(data.songs.map { it.toEntity() })
+				}
 
 				val albumIds = data.albums.map { it.id }
 				val artistIds = data.artists.map { it.id }

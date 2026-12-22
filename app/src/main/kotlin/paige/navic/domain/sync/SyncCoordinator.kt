@@ -43,30 +43,30 @@ class SyncCoordinator(
 	): Result<Unit> = mutex.withLock {
 		if (!isLoggedIn) return@withLock Result.success(Unit)
 
-		val actionResult = actionProcessor.processPending()
+		// unsent changes have their own worker and are laid over the pulled rows, so a
+		// failure here does not hold back the library refresh
+		actionProcessor.drain()
 
-		if (!isFullSyncDue(force)) return@withLock actionResult
-		// queued changes that failed to send are laid over the pulled library again
-		// (DbRepository.reapplyPendingActions), so they don't hold back the library refresh
+		if (!isFullSyncDue(force)) return@withLock Result.success(Unit)
 
 		Logger.i("SyncCoordinator", "Starting full library pull...")
 
+		val pullStart = Clock.System.now()
 		val result = repository.syncEverything(onProgress)
 		result.onSuccess {
 			preferenceManager.lastFullSyncTime = Clock.System.now().toEpochMilliseconds()
+			actionProcessor.forgetAcked(pullStart)
 			Logger.i("SyncCoordinator", "Full library sync complete.")
 		}.onFailure {
 			if (it is CancellationException) throw it
 			Logger.e("SyncCoordinator", "couldn't sync library", it)
 		}
-
-		// failed actions still fail the run, so the worker retries sending them
-		actionResult.exceptionOrNull()?.let { Result.failure(it) } ?: result
+		result
 	}
 
-	suspend fun processActions(): Result<Unit> = mutex.withLock {
-		if (!isLoggedIn) return@withLock Result.success(Unit)
-		actionProcessor.processPending()
+	suspend fun processActions(): SyncActionProcessor.Outcome = mutex.withLock {
+		if (!isLoggedIn) return@withLock SyncActionProcessor.Outcome.DONE
+		actionProcessor.drain()
 	}
 
 	suspend fun awaitIdle() {

@@ -35,6 +35,7 @@ import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
+import kotlin.time.Clock
 import dev.zt64.subsonic.api.model.AlbumInfo as ApiAlbumInfo
 
 /** The album or playlist is not in the library any more (deleted here, elsewhere, or by sync). */
@@ -65,10 +66,12 @@ class CollectionRepository(
 	private suspend fun refreshLocalData(collectionId: String): DomainSongCollection {
 		when (val collection = getLocalData(collectionId)) {
 			is DomainAlbum -> {
+				val readStart = Clock.System.now()
 				val album = sessionManager.api.getAlbum(collection.id)
-				songDao.updateSongsByAlbumId(album.id, album.songs.map { it.toEntity() })
-				albumDao.insertAlbum(album.toEntity())
-				dbRepository.reapplyPendingActions()
+				dbRepository.writeServerRows(readStart) {
+					songDao.updateSongsByAlbumId(album.id, album.songs.map { it.toEntity() })
+					albumDao.insertAlbum(album.toEntity())
+				}
 			}
 
 			is DomainPlaylist -> {

@@ -13,8 +13,8 @@ import androidx.compose.runtime.snapshotFlow
 import dev.zt64.subsonic.api.model.SubsonicErrorCode
 import dev.zt64.subsonic.api.model.SubsonicException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.R
+import paige.navic.database.dao.SyncActionDao
+import paige.navic.database.queue.QueueDao
 import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.manager.runtime.PreferenceManager
@@ -44,6 +46,8 @@ import java.net.UnknownHostException
 
 class LoginManager(
 	private val repository: DbRepository,
+	private val queueDao: QueueDao,
+	private val legacyQueueDao: SyncActionDao,
 	private val sessionManager: SessionManager,
 	private val syncManager: SyncManager,
 	private val syncCoordinator: SyncCoordinator,
@@ -204,6 +208,9 @@ class LoginManager(
 			syncManager.stopPeriodicSyncAndWait()
 			syncCoordinator.awaitIdle()
 			repository.removeEverything()
+			// the account id ends with this logout, so nothing could send these
+			queueDao.clearAll()
+			legacyQueueDao.clearAllActions()
 			// otherwise the next login's periodic worker thinks it synced recently
 			preferenceManager.lastFullSyncTime = 0
 			preferenceManager.missingDownloadedSongIds = emptyList()

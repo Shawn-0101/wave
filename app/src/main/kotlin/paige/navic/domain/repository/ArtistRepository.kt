@@ -10,11 +10,11 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import paige.navic.database.dao.ArtistDao
 import paige.navic.database.dao.LetterCount
-import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.paging.createPagedFlow
 import paige.navic.database.query.getArtistLetterCountsQuery
 import paige.navic.database.query.toSqlQuery
+import paige.navic.database.queue.ActionType
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
@@ -70,13 +70,14 @@ class ArtistRepository(
 	suspend fun isArtistStarred(artistId: String) = artistDao.isArtistStarred(artistId)
 
 	suspend fun starArtist(artistId: String) {
-		artistDao.updateArtistStarredAt(artistId, Clock.System.now())
-		syncManager.enqueueAction(SyncActionType.STAR, artistId)
+		val now = Clock.System.now()
+		syncManager.enqueueAction(ActionType.STAR, artistId, time = now)
+		artistDao.updateArtistStarredAt(artistId, now)
 	}
 
 	suspend fun unstarArtist(artistId: String) {
+		syncManager.enqueueAction(ActionType.UNSTAR, artistId)
 		artistDao.updateArtistStarredAt(artistId, null)
-		syncManager.enqueueAction(SyncActionType.UNSTAR, artistId)
 	}
 
 	fun getArtistLetterCounts(

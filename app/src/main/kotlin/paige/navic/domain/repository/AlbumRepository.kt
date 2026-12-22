@@ -10,11 +10,11 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.LetterCount
-import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.paging.createPagedFlow
 import paige.navic.database.query.getAlbumLetterCountsQuery
 import paige.navic.database.query.toSqlQuery
+import paige.navic.database.queue.ActionType
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
@@ -75,25 +75,19 @@ class AlbumRepository(
 	suspend fun getAlbumRating(albumId: String) = albumDao.getAlbumRating(albumId) ?: 0
 
 	suspend fun starAlbum(albumId: String) {
-		albumDao.updateAlbumStarredAt(albumId, Clock.System.now())
-		syncManager.enqueueAction(SyncActionType.STAR, albumId)
+		val now = Clock.System.now()
+		syncManager.enqueueAction(ActionType.STAR, albumId, time = now)
+		albumDao.updateAlbumStarredAt(albumId, now)
 	}
 
 	suspend fun unstarAlbum(albumId: String) {
+		syncManager.enqueueAction(ActionType.UNSTAR, albumId)
 		albumDao.updateAlbumStarredAt(albumId, null)
-		syncManager.enqueueAction(SyncActionType.UNSTAR, albumId)
 	}
 
 	suspend fun rateAlbum(albumId: String, rating: Int) {
+		syncManager.enqueueAction(ActionType.RATE, albumId, value = rating)
 		albumDao.updateAlbumRating(albumId, rating.takeIf { it > 0 })
-		when (rating) {
-			0 -> syncManager.enqueueAction(SyncActionType.STAR_0, albumId)
-			1 -> syncManager.enqueueAction(SyncActionType.STAR_1, albumId)
-			2 -> syncManager.enqueueAction(SyncActionType.STAR_2, albumId)
-			3 -> syncManager.enqueueAction(SyncActionType.STAR_3, albumId)
-			4 -> syncManager.enqueueAction(SyncActionType.STAR_4, albumId)
-			5 -> syncManager.enqueueAction(SyncActionType.STAR_5, albumId)
-		}
 	}
 
 	fun getAlbumLetterCounts(

@@ -66,7 +66,7 @@ val managerModule = module {
 	singleOf(::SyncActionProcessor)
 	singleOf(::SyncCoordinator)
 	single(createdAtStart = true) {
-		SyncManager(get(), get(), get(), get(), get())
+		SyncManager(get(), get(), get(), get(), get(), get())
 	}
 	single<() -> DataSource.Factory> {
 		val appHttp: AppHttp = get()

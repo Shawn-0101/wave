@@ -9,15 +9,16 @@ package paige.navic.ui.screen.settings.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import paige.navic.database.dao.SyncActionDao
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
+import paige.navic.database.queue.QueueDao
 import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.sync.SyncCoordinator
 
@@ -25,7 +26,8 @@ class SettingsDataStorageViewModel(
 	private val syncManager: SyncManager,
 	private val syncCoordinator: SyncCoordinator,
 	private val dbRepository: DbRepository,
-	private val syncDao: SyncActionDao,
+	private val queueDao: QueueDao,
+	private val sessionManager: SessionManager,
 	private val downloadManager: DownloadManager,
 	reachability: ReachabilityFlow
 ) : ViewModel() {
@@ -37,8 +39,8 @@ class SettingsDataStorageViewModel(
 			initialValue = syncManager.syncState.value
 		)
 
-	val pendingActionCount: StateFlow<Int>
-		field = MutableStateFlow(0)
+	val pendingActionCount: StateFlow<Int> = (sessionManager.accountId?.let(queueDao::pendingCount) ?: flowOf(0))
+		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
 	val downloadCount = downloadManager.downloadCount.stateIn(
 		viewModelScope, SharingStarted.WhileSubscribed(5000), 0
@@ -51,16 +53,6 @@ class SettingsDataStorageViewModel(
 	val libraryDownloadProgress = downloadManager.libraryDownloadProgress
 	val isReachable = reachability.isReachable
 
-	init {
-		loadPendingActions()
-	}
-
-	private fun loadPendingActions() {
-		viewModelScope.launch(Dispatchers.IO) {
-			pendingActionCount.value = syncDao.getPendingActions().size
-		}
-	}
-
 	fun triggerManualSync() {
 		syncManager.triggerManualSync()
 	}
@@ -70,15 +62,13 @@ class SettingsDataStorageViewModel(
 			syncManager.stopPeriodicSyncAndWait()
 			syncCoordinator.awaitIdle()
 			dbRepository.removeEverything()
-			pendingActionCount.value = 0
 			syncManager.triggerManualSync()
 		}
 	}
 
 	fun removeAllActions() {
 		viewModelScope.launch(Dispatchers.IO) {
-			syncDao.clearAllActions()
-			pendingActionCount.value = 0
+			sessionManager.accountId?.let { queueDao.clearPending(it) }
 		}
 	}
 

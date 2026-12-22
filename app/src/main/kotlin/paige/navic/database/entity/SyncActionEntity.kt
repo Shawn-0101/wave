@@ -19,17 +19,7 @@ enum class SyncActionType {
 	STAR_0, STAR_1, STAR_2, STAR_3, STAR_4, STAR_5
 }
 
-private val starTypes = listOf(SyncActionType.STAR, SyncActionType.UNSTAR)
-private val ratingTypes = SyncActionType.entries.filter { it.name.startsWith("STAR_") }
-
-/** Older pending actions on the same item that a new [type] makes pointless (only the last one counts). */
-fun SyncActionType.supersededTypes(): List<SyncActionType> = when (this) {
-	in starTypes -> starTypes
-	in ratingTypes -> ratingTypes
-	SyncActionType.DELETE_PLAYLIST -> listOf(SyncActionType.DELETE_PLAYLIST)
-	else -> emptyList()
-}
-
+/** A row of the queue table of older versions; see SyncActionDao. */
 @Entity
 data class SyncActionEntity(
 	@PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -37,6 +27,6 @@ data class SyncActionEntity(
 	val itemId: String,
 	@ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
 	val time: Instant = Clock.System.now(),
-	/** When the server first answered this action with a generic error; null while none has. */
+	/** Written only by schema version 28; not read. */
 	val firstFailedAt: Instant? = null
 )

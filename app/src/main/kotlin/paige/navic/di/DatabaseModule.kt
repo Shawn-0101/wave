@@ -11,6 +11,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import org.koin.android.ext.koin.androidApplication
 import org.koin.dsl.module
 import paige.navic.database.CacheDatabase
+import paige.navic.database.queue.QueueDatabase
 
 val databaseModule = module {
 	single<CacheDatabase> {
@@ -35,4 +36,13 @@ val databaseModule = module {
 	single { get<CacheDatabase>().songDao() }
 	single { get<CacheDatabase>().syncActionDao() }
 	single { get<CacheDatabase>().downloadDao() }
+
+	// no destructive fallback: this holds the user's unsent changes
+	single<QueueDatabase> {
+		Room
+			.databaseBuilder<QueueDatabase>(get(), androidApplication().getDatabasePath("queue.db").absolutePath)
+			.setDriver(BundledSQLiteDriver())
+			.build()
+	}
+	single { get<QueueDatabase>().queueDao() }
 }

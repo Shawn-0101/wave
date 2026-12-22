@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.database.dao.PlaylistDao
-import paige.navic.database.entity.SyncActionType
+import paige.navic.database.queue.ActionType
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.ui.SnackBarManager
@@ -67,7 +67,7 @@ class DeletionViewModel(
 						// delete would only earn a "not found" from the server
 						if (playlistDao.getPlaylistById(target.id) != null) {
 							syncManager.enqueueAction(
-								actionType = SyncActionType.DELETE_PLAYLIST,
+								actionType = ActionType.DELETE_PLAYLIST,
 								itemId = target.id
 							)
 							playlistDao.deletePlaylist(target.id)

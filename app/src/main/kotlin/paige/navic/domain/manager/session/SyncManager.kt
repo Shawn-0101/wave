@@ -25,18 +25,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import paige.navic.R
 import paige.navic.database.dao.AlbumDao
-import paige.navic.database.dao.SyncActionDao
-import paige.navic.database.entity.SyncActionEntity
-import paige.navic.database.entity.SyncActionType
-import paige.navic.database.entity.supersededTypes
+import paige.navic.database.queue.ActionType
+import paige.navic.database.queue.QueueDao
+import paige.navic.database.queue.QueuedAction
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.manager.session.connectivity.ConnectivityState
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.util.Logger
 import paige.navic.work.LibrarySyncWorker
 import paige.navic.work.SyncActionWorker
@@ -54,10 +57,11 @@ data class SyncState(
 
 class SyncManager(
 	context: Context,
-	private val syncDao: SyncActionDao,
+	private val queueDao: QueueDao,
 	private val albumDao: AlbumDao,
 	private val sessionManager: SessionManager,
-	private val preferenceManager: PreferenceManager
+	private val preferenceManager: PreferenceManager,
+	reachability: ReachabilityFlow
 ) {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val workManager = WorkManager.getInstance(context)
@@ -68,9 +72,27 @@ class SyncManager(
 				.filterIsInstance<SessionState.Authenticated>()
 				.collect {
 					startPeriodicSync()
-					schedulePendingActions()
+					// always: it also moves rows from the queue table of older versions
+					scheduleActionWorker()
 				}
 		}
+		scope.launch {
+			reachability.state
+				.filter { it !is ConnectivityState.Checking }
+				.map { it is ConnectivityState.Online }
+				.distinctUntilChanged()
+				.collect { online -> if (online) sendWaitingActions() }
+		}
+	}
+
+	/** Sends waiting changes now that the server answers, instead of after the worker's backoff. */
+	private suspend fun sendWaitingActions() {
+		val account = sessionManager.accountId ?: return
+		if (queueDao.pendingCount(account).first() == 0) return
+		// a running worker is left alone: stopping it mid-request could send a scrobble twice
+		val running = workManager.getWorkInfosForUniqueWorkFlow(WorkNames.SYNC_ACTIONS).first()
+			.any { it.state == WorkInfo.State.RUNNING }
+		if (!running) scheduleActionWorker(ExistingWorkPolicy.REPLACE)
 	}
 
 	val syncState: StateFlow<SyncState> = combine(
@@ -187,35 +209,23 @@ class SyncManager(
 		workManager.cancelUniqueWork(WorkNames.SYNC_ACTIONS).await()
 	}
 
-	private val enqueueMutex = Mutex()
-
 	/**
-	 * Inserts in call order (the id sets the processing order) and collapses repeated
-	 * changes to the same item, so quick star/unstar taps end on the server as shown.
+	 * Queues a change for the server. Call it before the local write, so a library pull
+	 * that runs meanwhile lays the change over its rows. A later change to the same item
+	 * replaces this one, so quick star/unstar taps end on the server as shown.
 	 */
 	suspend fun enqueueAction(
-		actionType: SyncActionType,
+		actionType: ActionType,
 		itemId: String,
+		value: Int? = null,
 		time: Instant = Clock.System.now()
 	) {
-		enqueueMutex.withLock {
-			syncDao.enqueueReplacing(
-				SyncActionEntity(actionType = actionType, itemId = itemId, time = time),
-				actionType.supersededTypes()
-			)
-		}
+		val account = sessionManager.accountId ?: return
+		queueDao.enqueue(QueuedAction(account = account, type = actionType, itemId = itemId, value = value, time = time))
 		scheduleActionWorker()
 	}
 
-	private fun schedulePendingActions() {
-		scope.launch {
-			if (syncDao.getPendingActions().isNotEmpty()) {
-				scheduleActionWorker()
-			}
-		}
-	}
-
-	private fun scheduleActionWorker() {
+	private fun scheduleActionWorker(policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
 		val request = OneTimeWorkRequestBuilder<SyncActionWorker>()
 			.setConstraints(networkConstraints())
 			.setBackoffCriteria(
@@ -228,7 +238,7 @@ class SyncManager(
 
 		workManager.enqueueUniqueWork(
 			WorkNames.SYNC_ACTIONS,
-			ExistingWorkPolicy.APPEND_OR_REPLACE,
+			policy,
 			request
 		)
 	}

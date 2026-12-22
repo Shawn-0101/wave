@@ -9,10 +9,10 @@ package paige.navic.domain.repository
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import paige.navic.database.dao.SongDao
-import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.paging.createPagedFlow
 import paige.navic.database.query.toSqlQuery
+import paige.navic.database.queue.ActionType
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
@@ -88,24 +88,18 @@ class SongRepository(
 	suspend fun isSongStarred(songId: String) = songDao.isSongStarred(songId)
 	suspend fun getSongRating(songId: String) = songDao.getSongRating(songId) ?: 0
 	suspend fun starSong(songId: String) {
-		songDao.updateSongStarredAt(songId, Clock.System.now())
-		syncManager.enqueueAction(SyncActionType.STAR, songId)
+		val now = Clock.System.now()
+		syncManager.enqueueAction(ActionType.STAR, songId, time = now)
+		songDao.updateSongStarredAt(songId, now)
 	}
 
 	suspend fun unstarSong(songId: String) {
+		syncManager.enqueueAction(ActionType.UNSTAR, songId)
 		songDao.updateSongStarredAt(songId, null)
-		syncManager.enqueueAction(SyncActionType.UNSTAR, songId)
 	}
 
 	suspend fun rateSong(songId: String, rating: Int) {
+		syncManager.enqueueAction(ActionType.RATE, songId, value = rating)
 		songDao.updateSongRating(songId, rating.takeIf { it > 0 })
-		when (rating) {
-			0 -> syncManager.enqueueAction(SyncActionType.STAR_0, songId)
-			1 -> syncManager.enqueueAction(SyncActionType.STAR_1, songId)
-			2 -> syncManager.enqueueAction(SyncActionType.STAR_2, songId)
-			3 -> syncManager.enqueueAction(SyncActionType.STAR_3, songId)
-			4 -> syncManager.enqueueAction(SyncActionType.STAR_4, songId)
-			5 -> syncManager.enqueueAction(SyncActionType.STAR_5, songId)
-		}
 	}
 }

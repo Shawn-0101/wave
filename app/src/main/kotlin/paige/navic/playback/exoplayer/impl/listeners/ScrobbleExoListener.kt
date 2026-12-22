@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import paige.navic.database.entity.SyncActionType
+import paige.navic.database.queue.ActionType
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
@@ -52,18 +52,9 @@ class ScrobbleExoListener(
 	private fun scrobbleSubmission(songId: String?) {
 		if (!preferenceManager.enableScrobbling || songId == null || isRadio(songId)) return
 
+		// always through the queue: a send whose answer was lost would otherwise be sent twice
 		scope.launch(Dispatchers.IO) {
-			val currentTime = Clock.System.now()
-
-			if (reachability.isReachable.value) {
-				try {
-					sessionManager.api.scrobble(songId, submission = true, time = currentTime)
-				} catch (_: Exception) {
-					syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, currentTime)
-				}
-			} else {
-				syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, currentTime)
-			}
+			syncManager.enqueueAction(ActionType.SCROBBLE, songId, time = Clock.System.now())
 		}
 	}
 

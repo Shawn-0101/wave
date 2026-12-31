@@ -6,6 +6,10 @@
 
 package paige.navic.ui.screen.nowPlaying.component.controls
 
+import androidx.compose.foundation.layout.width
+import paige.navic.ui.screen.nowPlaying.component.ArcadeKey
+import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.model.settings.NowPlayingLook
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +56,14 @@ fun NowPlayingMoreButton(
 	var shareId by remember { mutableStateOf<String?>(null) }
 	val colorScheme = rememberColorSchemeFromCoverArt(song?.coverArtId)
 
-	IconButton(
+	if (koinInject<PreferenceManager>().nowPlayingLook == NowPlayingLook.Arcade) ArcadeKey(
+		label = stringResource(R.string.action_more),
+		onClick = { expanded = true },
+		modifier = Modifier.width(48.dp),
+		enabled = song != null
+	) {
+		Icon(Icons.Outlined.MoreHoriz, null)
+	} else IconButton(
 		onClick = {
 			expanded = true
 		},

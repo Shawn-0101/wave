@@ -6,6 +6,14 @@
 
 package paige.navic.ui.screen.nowPlaying
 
+import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingInfoRow
+import paige.navic.ui.screen.nowPlaying.component.ArcadeControls
+import paige.navic.ui.screen.nowPlaying.component.ArcadeBlocksHeight
+import paige.navic.ui.component.common.rememberArcadeBlocks
+import paige.navic.ui.component.common.ArcadeStars
+import paige.navic.ui.component.common.ArcadeBlocks
+import androidx.compose.foundation.layout.height
+import paige.navic.domain.model.settings.NowPlayingLook
 import paige.navic.ui.component.common.BackgroundWaves
 import paige.navic.domain.model.settings.NowPlayingBackgroundReaction
 import paige.navic.ui.component.common.rememberAudioMotion
@@ -85,13 +93,17 @@ fun NowPlayingScreen() {
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
 
 	val reaction = preferenceManager.nowPlayingBackgroundReaction
+	val isArcade = preferenceManager.nowPlayingLook == NowPlayingLook.Arcade
 	val audioMotion = rememberAudioMotion(
 		// Pulse is only drawn by the Dynamic background; don't run the frame loop for nothing.
 		// Audio offload skips the level processor, so there is nothing to react to.
-		active = !playerState.isPaused && !preferenceManager.audioOffload && (reaction == NowPlayingBackgroundReaction.Waves ||
+		active = !playerState.isPaused && !preferenceManager.audioOffload && (isArcade || reaction == NowPlayingBackgroundReaction.Waves ||
 			(reaction == NowPlayingBackgroundReaction.Pulse &&
 				preferenceManager.nowPlayingBackgroundStyle == NowPlayingBackgroundStyle.Dynamic))
 	)
+	val arcadeBlocks = if (isArcade) rememberArcadeBlocks(
+		audioMotion, active = !playerState.isPaused && currentScreen !is Screen.Queue
+	) else null
 	// Uptime of the last touch; a plain array so finger moves don't recompose the player.
 	val lastTouch = remember { longArrayOf(SystemClock.uptimeMillis()) }
 
@@ -113,7 +125,7 @@ fun NowPlayingScreen() {
 				modifier = Modifier.alpha(if (isPlayerCurrent) 1f else 0f),
 				windowInsets = windowInsets,
 				title = {
-					Text(stringResource(R.string.title_now_playing))
+					if (!isArcade) Text(stringResource(R.string.title_now_playing))
 				},
 				navigationIcon = {
 					TopBarButton(
@@ -144,7 +156,9 @@ fun NowPlayingScreen() {
 		}
 	) { contentPadding ->
 		Box(Modifier.fillMaxSize()) {
-			if (preferenceManager.nowPlayingBackgroundStyle
+			if (arcadeBlocks != null) {
+				ArcadeStars(arcadeBlocks)
+			} else if (preferenceManager.nowPlayingBackgroundStyle
 				== NowPlayingBackgroundStyle.Dynamic
 			) {
 				BlendBackground(
@@ -157,7 +171,7 @@ fun NowPlayingScreen() {
 					} else null
 				)
 			}
-			if (preferenceManager.nowPlayingBackgroundReaction == NowPlayingBackgroundReaction.Waves) {
+			if (!isArcade && preferenceManager.nowPlayingBackgroundReaction == NowPlayingBackgroundReaction.Waves) {
 				BackgroundWaves(
 					level = { audioMotion.level.floatValue },
 					intensity = { audioMotion.intensity.floatValue },
@@ -165,16 +179,20 @@ fun NowPlayingScreen() {
 					active = !playerState.isPaused && currentScreen !is Screen.Queue
 				)
 			}
+			// Behind the lyrics, the blocks stand on the edge of the screen.
+			if (arcadeBlocks != null && !isPlayerCurrent) ArcadeBlocks(
+				arcadeBlocks, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ArcadeBlocksHeight)
+			)
 			if (!isPlayerCurrent) return@Box
 			BoxWithConstraints(
 				modifier = Modifier
-					.padding(horizontal = 8.dp)
+					.padding(horizontal = if (isArcade) 0.dp else 8.dp)
 					.fillMaxSize()
 			) {
 				val isLandscape = maxWidth > maxHeight
 				val toolbarPosition = preferenceManager.nowPlayingToolbarPosition
 				val padding = when {
-					isLandscape -> contentPadding
+					isLandscape || isArcade -> contentPadding
 					toolbarPosition == ToolbarPosition.Top -> contentPadding.plus(
 						PaddingValues(
 							bottom = 40.dp
@@ -189,12 +207,32 @@ fun NowPlayingScreen() {
 
 					else -> contentPadding
 				}
+				val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
+					if (arcadeBlocks != null) ArcadeControls(arcadeBlocks, isLandscape, controlsModifier) {
+						NowPlayingInfoRow(
+							songIsStarred = songIsStarred,
+							onSetSongIsStarred = { viewModel.starSong(it) },
+							songRating = songRating,
+							onSetSongRating = { viewModel.rateSong(it) }
+						)
+					} else NowPlayingControlsRow(
+						modifier = controlsModifier,
+						isLandscape = isLandscape,
+						songIsStarred = songIsStarred,
+						onSetSongIsStarred = { viewModel.starSong(it) },
+						songRating = songRating,
+						onSetSongRating = { viewModel.rateSong(it) }
+					)
+				}
 				// TODO: figure out why artwork pager unnecessarily resizes when you drag the sheet
 				if (isLandscape) {
 					if (preferenceManager.landscapeStandby && !playerState.isPaused) {
 						// Sheets over the player (queue, speed, menus) take touches we can't see; don't dim under them.
 						StandbyEffects(lastTouch, dimAllowed = currentScreen is Screen.NowPlaying)
 					}
+					if (arcadeBlocks != null) ArcadeBlocks(
+						arcadeBlocks, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ArcadeBlocksHeight)
+					)
 					Row(
 						modifier = Modifier
 							.fillMaxSize()
@@ -216,16 +254,7 @@ fun NowPlayingScreen() {
 								.fillMaxHeight(),
 							isLandscape = true
 						)
-						NowPlayingControlsRow(
-							modifier = Modifier
-								.weight(1f)
-								.fillMaxHeight(),
-							isLandscape = true,
-							songIsStarred = songIsStarred,
-							onSetSongIsStarred = { viewModel.starSong(it) },
-							songRating = songRating,
-							onSetSongRating = { viewModel.rateSong(it) }
-						)
+						controls(Modifier.weight(1f).fillMaxHeight())
 					}
 				} else {
 					Column(
@@ -241,14 +270,8 @@ fun NowPlayingScreen() {
 								.fillMaxWidth(),
 							isLandscape = false
 						)
-						NowPlayingControlsRow(
-							modifier = Modifier.weight(1f),
-							isLandscape = false,
-							songIsStarred = songIsStarred,
-							onSetSongIsStarred = { viewModel.starSong(it) },
-							songRating = songRating,
-							onSetSongRating = { viewModel.rateSong(it) }
-						)
+						// The Arcade controls take the height they need, and the record gets the rest.
+						controls(if (isArcade) Modifier else Modifier.weight(1f))
 					}
 				}
 			}

@@ -6,6 +6,8 @@
 
 package paige.navic.ui.util
 
+import paige.navic.ui.theme.ArcadeColorScheme
+import paige.navic.domain.model.settings.NowPlayingLook
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
@@ -83,6 +85,7 @@ fun rememberColorSchemeFromCoverArt(
 
 @Composable
 fun rememberColorSchemeForCurrentSong(forceDark: Boolean = true): ColorScheme {
+	if (koinInject<PreferenceManager>().nowPlayingLook == NowPlayingLook.Arcade) return ArcadeColorScheme
 	val player = koinInject<MediaPlayer>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val coverArtId = playerState.currentSong?.coverArtId

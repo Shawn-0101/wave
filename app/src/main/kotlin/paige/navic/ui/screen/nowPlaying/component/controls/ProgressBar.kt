@@ -6,6 +6,15 @@
 
 package paige.navic.ui.screen.nowPlaying.component.controls
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Canvas
+import paige.navic.ui.theme.ArcadeColors
+import paige.navic.domain.model.settings.NowPlayingLook
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,6 +93,28 @@ fun NowPlayingProgressBar() {
 
 	LaunchedEffect(playerState.progress, playerState.isPaused) {
 		if (!playerState.isScrubbing) sliderState.value = playerState.progress
+	}
+
+	if (preferenceManager.nowPlayingLook == NowPlayingLook.Arcade) {
+		Slider(
+			state = sliderState,
+			onValueChange = onValueChange,
+			modifier = seekOnRelease.padding(horizontal = 16.dp),
+			enabled = enabled,
+			thumb = { Spacer(Modifier.size(1.dp, 32.dp)) },
+			track = { state ->
+				Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+					val count = (size.width / 9.dp.toPx()).toInt()
+					val wide = size.width / count
+					val lit = state.value * count
+					for (i in 0 until count) {
+						val color = if (i + 1 <= lit) ArcadeColors.cyan else if (i < lit) ArcadeColors.yellow else ArcadeColors.line
+						drawRect(color, Offset(i * wide, 0f), Size(wide - 2.dp.toPx(), size.height))
+					}
+				}
+			}
+		)
+		return
 	}
 
 	when (preferenceManager.nowPlayingSliderStyle) {

@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.settings
 
+import paige.navic.domain.model.settings.NowPlayingLook
 import paige.navic.domain.model.settings.NowPlayingBackgroundReaction
 import paige.navic.domain.model.settings.NowPlayingArtworkStyle
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,8 @@ fun SettingsNowPlayingScreen() {
 	val sizeClass = LocalSizeClass.current
 	val hideBack = sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium
 	val preferenceManager = koinInject<PreferenceManager>()
+	val showsRecord = preferenceManager.nowPlayingLook == NowPlayingLook.Arcade ||
+		preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl
 	var lyricProvidersSheetOpen by rememberSaveable { mutableStateOf(false) }
 	var sliderStyleDialogOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -77,28 +80,37 @@ fun SettingsNowPlayingScreen() {
 				verticalArrangement = Arrangement.spacedBy(SettingsGroupDefaults.GapBetweenGroups)
 			) {
 				SettingsGroup {
+					SettingsChoiceItem(
+						content = { Text(stringResource(R.string.option_now_playing_look)) },
+						description = stringResource(R.string.subtitle_now_playing_look),
+						choices = NowPlayingLook.entries.toImmutableList(),
+						selectedChoice = preferenceManager.nowPlayingLook,
+						onChoiceSelected = { preferenceManager.nowPlayingLook = it },
+						label = { stringResource(it.displayName) },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 7)
+					)
 					SettingsToggleItem(
 						checked = preferenceManager.swipeToSkip,
 						onCheckedChange = { preferenceManager.swipeToSkip = it },
 						content = { Text(stringResource(R.string.option_swipe_to_skip)) },
 						supportingContent = {
 							Text(stringResource(
-								if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) R.string.subtitle_swipe_to_skip_vinyl
+								if (showsRecord) R.string.subtitle_swipe_to_skip_vinyl
 								else R.string.subtitle_swipe_to_skip
 							))
 						},
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 7)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_cover_art_action)) },
 						// The record's tap is play/pause, so the cover action doesn't apply to Vinyl.
-						description = if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl)
+						description = if (showsRecord)
 							stringResource(R.string.subtitle_cover_art_action_vinyl) else null,
 						choices = CoverArtTapAction.entries.toImmutableList(),
 						selectedChoice = preferenceManager.nowPlayingCoverArtAction,
 						onChoiceSelected = { preferenceManager.nowPlayingCoverArtAction = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 7)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_now_playing_background_style)) },
@@ -107,7 +119,7 @@ fun SettingsNowPlayingScreen() {
 						selectedChoice = preferenceManager.nowPlayingBackgroundStyle,
 						onChoiceSelected = { preferenceManager.nowPlayingBackgroundStyle = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 7)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_now_playing_artwork_style)) },
@@ -115,7 +127,7 @@ fun SettingsNowPlayingScreen() {
 						selectedChoice = preferenceManager.nowPlayingArtworkStyle,
 						onChoiceSelected = { preferenceManager.nowPlayingArtworkStyle = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 4, count = 7)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_background_reaction)) },
@@ -124,13 +136,13 @@ fun SettingsNowPlayingScreen() {
 						selectedChoice = preferenceManager.nowPlayingBackgroundReaction,
 						onChoiceSelected = { preferenceManager.nowPlayingBackgroundReaction = it },
 						label = { stringResource(it.displayName) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 4, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 5, count = 7)
 					)
 					SegmentedListItem(
 						onClick = { sliderStyleDialogOpen = true },
 						content = { Text(stringResource(R.string.option_now_playing_slider_style)) },
 						supportingContent = { Text(stringResource(preferenceManager.nowPlayingSliderStyle.displayName)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 5, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 6, count = 7)
 					)
 				}
 

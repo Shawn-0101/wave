@@ -9,6 +9,7 @@
 
 package paige.navic.ui.navigation
 
+import paige.navic.ui.theme.NowPlayingFont
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,7 +82,7 @@ class NowPlayingScene<T : Any>(
 			}
 		}
 
-		NavicTheme(rememberColorSchemeForCurrentSong()) {
+		NowPlayingFont { NavicTheme(rememberColorSchemeForCurrentSong()) {
 			ModalBottomSheet(
 				containerColor = if (isTransparent) {
 					Color.Transparent
@@ -104,7 +105,7 @@ class NowPlayingScene<T : Any>(
 					}
 				}
 			}
-		}
+		} }
 	}
 
 	override fun equals(other: Any?): Boolean {

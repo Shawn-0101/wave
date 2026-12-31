@@ -82,7 +82,7 @@ fun MarqueeText(
 }
 
 @Composable
-private fun Marquee(
+internal fun Marquee(
 	modifier: Modifier = Modifier,
 	edgeWidth: Dp = 16.dp,
 	content: @Composable () -> Unit

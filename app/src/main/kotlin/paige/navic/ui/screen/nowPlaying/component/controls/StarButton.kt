@@ -6,6 +6,10 @@
 
 package paige.navic.ui.screen.nowPlaying.component.controls
 
+import androidx.compose.foundation.layout.width
+import paige.navic.ui.screen.nowPlaying.component.ArcadeKey
+import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.model.settings.NowPlayingLook
 import androidx.compose.animation.AnimatedContent
 import paige.navic.ui.util.iconSwap
 import androidx.compose.foundation.layout.size
@@ -32,6 +36,16 @@ fun NowPlayingStarButton(
 ) {
 	val player = koinInject<MediaPlayer>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
+	if (koinInject<PreferenceManager>().nowPlayingLook == NowPlayingLook.Arcade) {
+		ArcadeKey(
+			label = stringResource(if (songIsStarred) R.string.action_remove_star else R.string.action_star),
+			onClick = { onSetSongIsStarred(!songIsStarred) },
+			modifier = Modifier.width(48.dp),
+			isOn = songIsStarred,
+			enabled = playerState.currentSong != null
+		) { Icon(if (songIsStarred) Icons.Filled.Star else Icons.Outlined.Star, null) }
+		return
+	}
 	IconButton(
 		onClick = {
 			onSetSongIsStarred(!songIsStarred)

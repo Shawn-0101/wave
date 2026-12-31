@@ -42,6 +42,7 @@ import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSheetState
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.theme.NavicTheme
+import paige.navic.ui.theme.NowPlayingFont
 import paige.navic.ui.util.rememberColorSchemeForCurrentSong
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
 
@@ -76,7 +77,9 @@ class BottomSheetScene<T : Any>(
 			else -> null
 		}
 
-		NavicTheme(colorScheme) {
+		// The sheets over the player share its look; one about a single song has the colours of that song.
+		val hasPlayerLook = isPlayerOpen && coverArtId == null
+		val sheet = @Composable { NavicTheme(colorScheme) {
 			val currentColorScheme = MaterialTheme.colorScheme
 			ModalBottomSheet(
 				onDismissRequest = onBack,
@@ -101,7 +104,8 @@ class BottomSheetScene<T : Any>(
 					entry.Content()
 				}
 			}
-		}
+		} }
+		if (hasPlayerLook) NowPlayingFont(sheet) else sheet()
 	}
 
 	override fun equals(other: Any?): Boolean {

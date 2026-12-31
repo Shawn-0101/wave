@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.nowPlaying.component.rows
 
+import paige.navic.ui.core.PlayerUiState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,11 +28,25 @@ import org.koin.compose.koinInject
 import paige.navic.playback.MediaPlayer
 import paige.navic.playback.PlaybackUtils
 
+private fun PlayerUiState.formatName(): String =
+	playbackMimeType
+		?.let { PlaybackUtils.getPrettyFormatName(it) }
+		?.uppercase()
+		?: currentSong?.fileExtension?.uppercase()
+		?: "--"
+
+/** Such as "FLAC 24/44.1", or "MP3 320 kbps" for a format without a bit depth. */
+internal fun PlayerUiState.shortQuality(): String {
+	val rate = playbackSampleRate?.let { (it / 1000.0).toString().removeSuffix(".0") }
+	val bitrate = playbackBitrate?.let { "${it / 1000} kbps" }
+	val detail = if (playbackBitDepth != null && rate != null) "$playbackBitDepth/$rate" else bitrate
+	return listOfNotNull(formatName(), detail).joinToString(" ")
+}
+
 @Composable
 fun NowPlayingTechnicalInfoRow() {
 	val player = koinInject<MediaPlayer>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
-	val song = playerState.currentSong
 
 	val style = MaterialTheme.typography.bodySmall
 	val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
@@ -68,12 +83,7 @@ fun NowPlayingTechnicalInfoRow() {
 					(playerState.playbackBitrate?.let { it / 1000 })?.let { "$it kbps" }
 						?: "-- kbps"
 
-				val format =
-					playerState.playbackMimeType
-						?.let { PlaybackUtils.getPrettyFormatName(it) }
-						?.uppercase()
-						?: song?.fileExtension?.uppercase()
-						?: "--"
+				val format = playerState.formatName()
 
 				Text(
 					text = bitDepthFormatted?.let { "$format • $it / $sampleRateFormatted • $bitrateFormatted" }

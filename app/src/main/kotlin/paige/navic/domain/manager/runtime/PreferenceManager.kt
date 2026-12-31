@@ -6,6 +6,7 @@
 
 package paige.navic.domain.manager.runtime
 
+import paige.navic.domain.model.settings.NowPlayingLook
 import paige.navic.domain.model.settings.NowPlayingBackgroundReaction
 import paige.navic.domain.model.settings.NowPlayingArtworkStyle
 import com.materialkolor.PaletteStyle
@@ -124,6 +125,7 @@ class PreferenceManager(
 	var landscapeStandby by preference(true)
 	var nowPlayingSliderStyle by preference(NowPlayingSliderStyle.Wave)
 	var nowPlayingCoverArtAction by preference(CoverArtTapAction.ShowLyrics)
+	var nowPlayingLook by preference(NowPlayingLook.Normal)
 	var nowPlayingArtworkStyle by preference(NowPlayingArtworkStyle.Cover)
 	var nowPlayingBackgroundReaction by preference(NowPlayingBackgroundReaction.Pulse)
 	var nowPlayingShowTimeRemaining by preference(false)

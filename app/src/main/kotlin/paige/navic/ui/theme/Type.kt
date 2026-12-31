@@ -6,6 +6,7 @@
 
 package paige.navic.ui.theme
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,6 +19,9 @@ import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.model.settings.FontOption
 
 private val defaultTypography = Typography()
+
+/** Letters that take the place of the chosen font, for a part of the app with its own look. */
+val LocalFontOverride = staticCompositionLocalOf<FontFamily?> { null }
 
 @Composable
 fun googleSans(
@@ -42,6 +46,7 @@ fun defaultFont(
 	width: Float = 100f,
 	round: Float = 0f
 ): FontFamily {
+	LocalFontOverride.current?.let { return it }
 	val preferenceManager = koinInject<PreferenceManager>()
 	val googleSans = googleSans(grade, width, round)
 	return remember(preferenceManager.font, preferenceManager.fontPath) {

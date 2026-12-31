@@ -6,6 +6,12 @@
 
 package paige.navic.ui.screen.nowPlaying.component.rows
 
+import androidx.compose.material3.Text
+import paige.navic.ui.screen.nowPlaying.component.arcadePlate
+import paige.navic.ui.theme.ArcadeColors
+import paige.navic.ui.component.common.DotText
+import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.model.settings.NowPlayingLook
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -50,8 +56,10 @@ fun NowPlayingInfoRow(
 	val backStack = LocalNavStack.current
 	val player = koinInject<MediaPlayer>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val preferenceManager = koinInject<PreferenceManager>()
+	val isArcade = preferenceManager.nowPlayingLook == NowPlayingLook.Arcade
 	Row(
-		modifier = Modifier
+		modifier = if (isArcade) Modifier.arcadePlate().padding(14.dp) else Modifier
 			.padding(horizontal = 16.dp)
 			.padding(bottom = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -69,7 +77,27 @@ fun NowPlayingInfoRow(
 		) { song ->
 		Column {
 			song?.let { song ->
-				MarqueeText(
+				val openAlbum = dropUnlessResumed {
+					// Always the song's own album, like Spotify; radio streams have none to open.
+					song.albumId?.takeUnless { song.id.startsWith("radio_") }?.let { albumId ->
+						backStack.removeLastOrNull()
+
+						val lastScreen = backStack.lastOrNull()
+
+						val isSameAlbum = if (lastScreen is Screen.CollectionDetail) {
+							lastScreen.collectionId == song.albumId
+						} else {
+							false
+						}
+
+						if (!isSameAlbum)
+							backStack.add(
+								Screen.CollectionDetail(albumId, "")
+							)
+					}
+				}
+				if (isArcade) DotText(song.title, ArcadeColors.text, Modifier.padding(bottom = 8.dp).clickable(onClick = openAlbum))
+				else MarqueeText(
 					text = buildAnnotatedString {
 						append(song.title)
 						if (song.explicitStatus == DomainExplicitStatus.Explicit) {
@@ -78,25 +106,7 @@ fun NowPlayingInfoRow(
 						}
 					},
 					inlineContent = InlineExplicitIconLarge,
-					modifier = Modifier.clickable(onClick = dropUnlessResumed {
-						// Always the song's own album, like Spotify; radio streams have none to open.
-						song.albumId?.takeUnless { song.id.startsWith("radio_") }?.let { albumId ->
-							backStack.removeLastOrNull()
-
-							val lastScreen = backStack.lastOrNull()
-
-							val isSameAlbum = if (lastScreen is Screen.CollectionDetail) {
-								lastScreen.collectionId == song.albumId
-							} else {
-								false
-							}
-
-							if (!isSameAlbum)
-								backStack.add(
-									Screen.CollectionDetail(albumId, "")
-								)
-						}
-					}),
+					modifier = Modifier.clickable(onClick = openAlbum),
 					style = MaterialTheme.typography.bodyLarge
 						.copy(
 							fontSize = MaterialTheme.typography.bodyLarge.fontSize * 1.1
@@ -132,6 +142,12 @@ fun NowPlayingInfoRow(
 						append(notPlayingString)
 					}
 				}
+			)
+			if (isArcade && song != null && preferenceManager.nowPlayingSongInfo) Text(
+				text = playerState.shortQuality(),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				maxLines = 1
 			)
 			if (songRating != 0) {
 				SmallRatingRow(

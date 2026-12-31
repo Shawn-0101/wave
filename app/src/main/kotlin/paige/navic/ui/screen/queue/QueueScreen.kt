@@ -123,6 +123,7 @@ fun QueueScreen() {
 						haptic.performHapticFeedback(HapticFeedbackType.LongPress)
 						player.clearQueue()
 						backStack.remove(Screen.Queue)
+						backStack.remove(Screen.Lyrics)
 						backStack.remove(Screen.NowPlaying)
 					},
 					colors = ButtonDefaults.filledTonalButtonColors(),

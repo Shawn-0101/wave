@@ -123,6 +123,11 @@
 	<string name="option_now_playing_slider_style">Slider style</string>
 	<string name="option_now_playing_slider_style_wave">Wave</string>
 	<string name="title_for_you">For You</string>
+	<string name="option_now_playing_look">Player look</string>
+	<string name="subtitle_now_playing_look">Arcade has its own colours, background, record and progress bar</string>
+	<string name="option_now_playing_look_normal">Normal</string>
+	<string name="option_now_playing_look_arcade">Arcade</string>
+	<string name="title_up_next">Up next</string>
 	<string name="option_now_playing_artwork_style">Cover style</string>
 	<string name="option_artwork_style_cover">Album art</string>
 	<string name="option_artwork_style_vinyl">Vinyl</string>

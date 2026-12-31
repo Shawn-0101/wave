@@ -80,6 +80,7 @@ fun VinylDisc(
 	armDown: Boolean = false,
 	progress: Float = 0f,
 	recordModifier: Modifier = Modifier,
+	isPixelated: Boolean = false,
 	onClick: (() -> Unit)? = null
 ) {
 	val context = LocalContext.current
@@ -98,6 +99,11 @@ fun VinylDisc(
 				state.angle = (state.angle + state.velocity * seconds) % 360f
 			}
 		}
+	}
+
+	if (isPixelated) {
+		PixelRecord(coverArtId, modifier.aspectRatio(1f).then(recordModifier)) { state.angle }
+		return
 	}
 
 	Box(modifier = modifier.aspectRatio(1f)) {

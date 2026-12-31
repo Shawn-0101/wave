@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.nowPlaying.component
 
+import paige.navic.domain.model.settings.NowPlayingLook
 import paige.navic.ui.component.common.VinylDisc
 import paige.navic.ui.component.common.VinylState
 import androidx.compose.runtime.remember
@@ -74,7 +75,8 @@ fun NowPlayingArtwork(
 			.aspectRatio(1f)
 			.then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
 			.padding(padding)
-		if (preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) {
+		val isArcade = preferenceManager.nowPlayingLook == NowPlayingLook.Arcade
+		if (isArcade || preferenceManager.nowPlayingArtworkStyle == NowPlayingArtworkStyle.Vinyl) {
 			// While records are being swapped, neither the old nor the new one is on the platter yet.
 			val isCurrent = playerState.currentSong?.id == song.id && !swapping
 			val context = LocalContext.current
@@ -99,6 +101,7 @@ fun NowPlayingArtwork(
 				armDown = isCurrent && (!playerState.isPaused || vinylState.held),
 				progress = if (isCurrent) playerState.progress else 0f,
 				recordModifier = Modifier.graphicsLayer(recordMotion),
+				isPixelated = isArcade,
 				// The record you can play with is the one on the platter; tap and drag act on it.
 				modifier = if (isCurrent) artworkModifier
 						.semantics {

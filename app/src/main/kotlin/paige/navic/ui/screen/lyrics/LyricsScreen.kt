@@ -6,6 +6,11 @@
 
 package paige.navic.ui.screen.lyrics
 
+import paige.navic.ui.screen.queue.QueueScreen
+import paige.navic.ui.screen.lyrics.component.ArcadePanel
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import paige.navic.domain.model.settings.NowPlayingLook
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
@@ -121,6 +126,8 @@ fun LyricsScreen(
 	}
 
 	val preferenceManager = koinInject<PreferenceManager>()
+	val isArcade = preferenceManager.nowPlayingLook == NowPlayingLook.Arcade
+	var showQueue by rememberSaveable { mutableStateOf(false) }
 	if (preferenceManager.lyricsKeepAlive) {
 		KeepScreenOn()
 	}
@@ -130,7 +137,7 @@ fun LyricsScreen(
 			LyricsScreenToolbar(
 				onDismissRequest = { animateToDismiss() },
 				onShare = { shareSheetOpen = true },
-				canShare = !(lyricsState as? UiState.Success)?.data?.lines.isNullOrEmpty(),
+				canShare = !showQueue && !(lyricsState as? UiState.Success)?.data?.lines.isNullOrEmpty(),
 				isSelecting = isSelecting,
 				toggleIsSelecting = toggleIsSelecting,
 				windowInsets = windowInsets,
@@ -139,43 +146,53 @@ fun LyricsScreen(
 		},
 		toolbarPosition = ToolbarPosition.Top
 	) { contentPadding ->
-		AnimatedContent(
-			targetState = lyricsState,
-			modifier = Modifier.fillMaxSize(),
-			transitionSpec = {
-				ContentTransform(
-					targetContentEnter = fadeIn(effectSpec) + scaleIn(spatialSpec, 0.8f),
-					initialContentExit = fadeOut(effectSpec) + scaleOut(spatialSpec)
-				)
-			},
-		) { lyricsState ->
-			when (lyricsState) {
-				is UiState.Error -> ErrorBox(
-					error = lyricsState,
-					modifier = Modifier.wrapContentSize(),
-					onRetry = { viewModel.refreshResults() }
-				)
-
-				is UiState.Loading -> LyricsScreenLoadingView()
-				is UiState.Success -> {
-					LyricsScreenContent(
-						data = lyricsState.data,
-						onRefresh = { viewModel.refreshResults() },
-						isSelecting = isSelecting,
-						selectedIndices = selectedIndices.toImmutableList(),
-						onAddSelectedIndex = { idx -> selectedIndices.add(idx) },
-						onRemoveSelectedIndex = { idx -> selectedIndices.remove(idx) },
-						onRestartAtIndex = { idx ->
-							selectedIndices.clear()
-							selectedIndices.add(idx)
-						},
-						duration = duration,
-						currentDuration = currentDuration,
-						contentPadding = contentPadding
+		val lyrics: @Composable (PaddingValues) -> Unit = { padding ->
+			AnimatedContent(
+				targetState = lyricsState,
+				modifier = Modifier.fillMaxSize(),
+				transitionSpec = {
+					ContentTransform(
+						targetContentEnter = fadeIn(effectSpec) + scaleIn(spatialSpec, 0.8f),
+						initialContentExit = fadeOut(effectSpec) + scaleOut(spatialSpec)
 					)
+				},
+			) { lyricsState ->
+				when (lyricsState) {
+					is UiState.Error -> ErrorBox(
+						error = lyricsState,
+						modifier = Modifier.wrapContentSize(),
+						onRetry = { viewModel.refreshResults() }
+					)
+
+					is UiState.Loading -> LyricsScreenLoadingView()
+					is UiState.Success -> {
+						LyricsScreenContent(
+							data = lyricsState.data,
+							onRefresh = { viewModel.refreshResults() },
+							isSelecting = isSelecting,
+							selectedIndices = selectedIndices.toImmutableList(),
+							onAddSelectedIndex = { idx -> selectedIndices.add(idx) },
+							onRemoveSelectedIndex = { idx -> selectedIndices.remove(idx) },
+							onRestartAtIndex = { idx ->
+								selectedIndices.clear()
+								selectedIndices.add(idx)
+							},
+							duration = duration,
+							currentDuration = currentDuration,
+							contentPadding = padding
+						)
+					}
 				}
 			}
 		}
+		if (isArcade) ArcadePanel(
+			showQueue = showQueue,
+			onShowQueue = { showQueue = it },
+			tabsEnabled = !isSelecting,
+			modifier = Modifier.padding(contentPadding)
+		) {
+			if (showQueue) QueueScreen() else lyrics(PaddingValues())
+		} else lyrics(contentPadding)
 
 		if (shareSheetOpen) {
 			val lyricsList = lyricsState.data?.lines?.map { line ->

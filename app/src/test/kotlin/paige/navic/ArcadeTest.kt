@@ -13,6 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import paige.navic.ui.component.common.ArcadeBlocksState
 import paige.navic.ui.component.common.dotLetters
+import paige.navic.ui.core.PlayerUiState
+import paige.navic.ui.screen.nowPlaying.component.rows.shortQuality
 
 class ArcadeTest {
 	@Test
@@ -33,5 +35,12 @@ class ArcadeTest {
 		assertEquals("BEYONCE - DON'T", dotLetters("Beyoncé – Don’t"))
 		assertNull(dotLetters("高中正義"))
 		assertNull(dotLetters(""))
+	}
+
+	@Test
+	fun formatsWithoutABitDepthShowTheirBitrate() {
+		val mp3 = PlayerUiState(playbackMimeType = "audio/mpeg", playbackSampleRate = 48000, playbackBitDepth = -1, playbackBitrate = 320000)
+		assertTrue(mp3.shortQuality().endsWith(" 320 kbps"))
+		assertTrue(mp3.copy(playbackBitDepth = 24, playbackSampleRate = 44100).shortQuality().endsWith(" 24/44.1"))
 	}
 }

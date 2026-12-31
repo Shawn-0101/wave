@@ -39,7 +39,9 @@ private fun PlayerUiState.formatName(): String =
 internal fun PlayerUiState.shortQuality(): String {
 	val rate = playbackSampleRate?.let { (it / 1000.0).toString().removeSuffix(".0") }
 	val bitrate = playbackBitrate?.let { "${it / 1000} kbps" }
-	val detail = if (playbackBitDepth != null && rate != null) "$playbackBitDepth/$rate" else bitrate
+	// the player gives -1 for a format that has no bit depth, such as MP3
+	val bitDepth = playbackBitDepth?.takeIf { it > 0 }
+	val detail = if (bitDepth != null && rate != null) "$bitDepth/$rate" else bitrate
 	return listOfNotNull(formatName(), detail).joinToString(" ")
 }
 

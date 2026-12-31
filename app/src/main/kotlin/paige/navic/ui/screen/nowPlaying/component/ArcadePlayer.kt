@@ -48,8 +48,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.playback.MediaPlayer
-import paige.navic.ui.component.common.ArcadeBlocks
-import paige.navic.ui.component.common.ArcadeBlocksState
 import paige.navic.ui.icons.Icons
 import paige.navic.ui.icons.filled.RepeatOneOn
 import paige.navic.ui.icons.filled.SkipNext
@@ -61,25 +59,19 @@ import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingDurationsRow
 import paige.navic.ui.theme.ArcadeColors
 import paige.navic.ui.util.playPauseIconPainter
 
-/** Room for the blocks under the player, and under the lyrics. */
+/** Room for the blocks under the lyrics. */
 val ArcadeBlocksHeight = 150.dp
 
 fun Modifier.arcadePlate() = background(ArcadeColors.panel).border(3.dp, ArcadeColors.line)
 
-/**
- * The lower part of the Arcade player. Upright, the blocks stand on the controls and [info] covers their highest rows;
- * on its side, the blocks are behind everything, so the controls get a plate.
- */
+/** The song and the controls of the Arcade player, placed as in the normal one. On its side, the controls get a plate. */
 @Composable
-fun ArcadeControls(blocks: ArcadeBlocksState, isLandscape: Boolean, modifier: Modifier = Modifier, info: @Composable () -> Unit) {
+fun ArcadeControls(isLandscape: Boolean, modifier: Modifier = Modifier, info: @Composable () -> Unit) {
 	if (isLandscape) Column(modifier.padding(end = 16.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
 		info()
 		Column(Modifier.arcadePlate().padding(vertical = 12.dp)) { Transport() }
-	} else Column(modifier) {
-		Box(Modifier.fillMaxWidth()) {
-			ArcadeBlocks(blocks, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ArcadeBlocksHeight))
-			Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = ArcadeBlocksHeight - 24.dp)) { info() }
-		}
+	} else Column(modifier, Arrangement.Center) {
+		Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { info() }
 		Transport()
 	}
 }

@@ -135,11 +135,11 @@ fun ArcadeStars(blocks: ArcadeBlocksState) = Canvas(Modifier.fillMaxSize()) {
 	}
 }
 
-/** The equaliser: glowing blocks behind the dark lines of an old monitor. */
+/** The equaliser: glowing blocks behind the dark lines of an old monitor. A little out of focus, because it is far behind the controls. */
 @Composable
-fun ArcadeBlocks(blocks: ArcadeBlocksState, modifier: Modifier) = Box(modifier) {
-	Canvas(Modifier.matchParentSize().alpha(.6f).blur(10.dp, BlurredEdgeTreatment.Unbounded)) { drawBlocks(blocks) }
-	Canvas(Modifier.matchParentSize()) {
+fun ArcadeBlocks(blocks: ArcadeBlocksState, modifier: Modifier) = Box(modifier.alpha(.6f)) {
+	Canvas(Modifier.matchParentSize().alpha(.6f).blur(14.dp, BlurredEdgeTreatment.Unbounded)) { drawBlocks(blocks) }
+	Canvas(Modifier.matchParentSize().blur(2.dp, BlurredEdgeTreatment.Unbounded)) {
 		drawBlocks(blocks)
 		val shade = Color.Black.copy(alpha = .22f)
 		drawRect(
@@ -154,13 +154,14 @@ fun ArcadeBlocks(blocks: ArcadeBlocksState, modifier: Modifier) = Box(modifier) 
 private fun DrawScope.drawBlocks(blocks: ArcadeBlocksState) {
 	blocks.seconds // redraws when the levels change
 	val wide = size.width / blocks.columns
-	val high = size.height / ROWS
+	val rows = (size.height / (wide * .62f)).roundToInt().coerceAtLeast(1)
+	val high = size.height / rows
 	val gap = 3.dp.toPx()
 	for (column in 0 until blocks.columns) {
-		val lit = (blocks.levels[column] * ROWS).roundToInt()
-		val cap = (blocks.caps[column] * ROWS).roundToInt().coerceAtMost(ROWS - 1)
-		for (row in 0 until ROWS) {
-			val part = row / ROWS.toFloat()
+		val lit = (blocks.levels[column] * rows).roundToInt()
+		val cap = (blocks.caps[column] * rows).roundToInt().coerceAtMost(rows - 1)
+		for (row in 0 until rows) {
+			val part = row / rows.toFloat()
 			val color = when {
 				row < lit -> if (part < .4f) ArcadeColors.cyan else if (part < .72f) ArcadeColors.pink else ArcadeColors.yellow
 				row == cap && cap > 0 -> ArcadeColors.yellow
@@ -173,7 +174,6 @@ private fun DrawScope.drawBlocks(blocks: ArcadeBlocksState) {
 	}
 }
 
-private const val ROWS = 13
 private const val RECORD = 76
 private const val LABEL = 28
 private const val STEP_DEGREES = 7.5f

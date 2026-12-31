@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.model.settings.NowPlayingLook
 import paige.navic.playback.MediaPlayer
 import paige.navic.util.toHoursMinutesSeconds
 import kotlin.time.Duration.Companion.seconds
@@ -41,7 +42,9 @@ fun NowPlayingDurationsRow() {
 				blurRadius = 10f
 			)
 		)
-	val color = MaterialTheme.colorScheme.onSurfaceVariant
+	// The blocks of the Arcade look can stand right behind the times.
+	val color = if (preferenceManager.nowPlayingLook == NowPlayingLook.Arcade) MaterialTheme.colorScheme.onSurface
+	else MaterialTheme.colorScheme.onSurfaceVariant
 	Row(Modifier.padding(horizontal = 16.dp)) {
 		when {
 			duration == kotlin.time.Duration.ZERO -> {

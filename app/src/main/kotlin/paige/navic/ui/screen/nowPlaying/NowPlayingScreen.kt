@@ -179,9 +179,11 @@ fun NowPlayingScreen() {
 					active = !playerState.isPaused && currentScreen !is Screen.Queue
 				)
 			}
-			// Behind the lyrics, the blocks stand on the edge of the screen.
-			if (arcadeBlocks != null && !isPlayerCurrent) ArcadeBlocks(
-				arcadeBlocks, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ArcadeBlocksHeight)
+			// The lyrics panel leaves only a low strip free.
+			if (arcadeBlocks != null) ArcadeBlocks(
+				arcadeBlocks,
+				Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+					.then(if (isPlayerCurrent) Modifier.fillMaxHeight(.45f) else Modifier.height(ArcadeBlocksHeight))
 			)
 			if (!isPlayerCurrent) return@Box
 			BoxWithConstraints(
@@ -192,7 +194,7 @@ fun NowPlayingScreen() {
 				val isLandscape = maxWidth > maxHeight
 				val toolbarPosition = preferenceManager.nowPlayingToolbarPosition
 				val padding = when {
-					isLandscape || isArcade -> contentPadding
+					isLandscape -> contentPadding
 					toolbarPosition == ToolbarPosition.Top -> contentPadding.plus(
 						PaddingValues(
 							bottom = 40.dp
@@ -208,7 +210,7 @@ fun NowPlayingScreen() {
 					else -> contentPadding
 				}
 				val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
-					if (arcadeBlocks != null) ArcadeControls(arcadeBlocks, isLandscape, controlsModifier) {
+					if (isArcade) ArcadeControls(isLandscape, controlsModifier) {
 						NowPlayingInfoRow(
 							songIsStarred = songIsStarred,
 							onSetSongIsStarred = { viewModel.starSong(it) },
@@ -230,9 +232,6 @@ fun NowPlayingScreen() {
 						// Sheets over the player (queue, speed, menus) take touches we can't see; don't dim under them.
 						StandbyEffects(lastTouch, dimAllowed = currentScreen is Screen.NowPlaying)
 					}
-					if (arcadeBlocks != null) ArcadeBlocks(
-						arcadeBlocks, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ArcadeBlocksHeight)
-					)
 					Row(
 						modifier = Modifier
 							.fillMaxSize()
@@ -270,8 +269,7 @@ fun NowPlayingScreen() {
 								.fillMaxWidth(),
 							isLandscape = false
 						)
-						// The Arcade controls take the height they need, and the record gets the rest.
-						controls(if (isArcade) Modifier else Modifier.weight(1f))
+						controls(Modifier.weight(1f))
 					}
 				}
 			}

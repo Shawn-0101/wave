@@ -6,6 +6,8 @@
 
 package paige.navic.ui.screen.nowPlaying.component
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,15 +66,18 @@ val ArcadeBlocksHeight = 150.dp
 
 fun Modifier.arcadePlate() = background(ArcadeColors.panel).border(3.dp, ArcadeColors.line)
 
-/** The song and the controls of the Arcade player, placed as in the normal one. On its side, the controls get a plate. */
+/**
+ * The song and the controls of the Arcade player, placed as in the normal one. On its side, the controls get a plate.
+ * [onPlaced] tells where the controls are, because the blocks end below them.
+ */
 @Composable
-fun ArcadeControls(isLandscape: Boolean, modifier: Modifier = Modifier, info: @Composable () -> Unit) {
+fun ArcadeControls(isLandscape: Boolean, onPlaced: (LayoutCoordinates) -> Unit, modifier: Modifier = Modifier, info: @Composable () -> Unit) {
 	if (isLandscape) Column(modifier.padding(end = 16.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
 		info()
-		Column(Modifier.arcadePlate().padding(vertical = 12.dp)) { Transport() }
+		Column(Modifier.onGloballyPositioned(onPlaced).arcadePlate().padding(vertical = 12.dp)) { Transport() }
 	} else Column(modifier, Arrangement.Center) {
 		Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { info() }
-		Transport()
+		Column(Modifier.onGloballyPositioned(onPlaced)) { Transport() }
 	}
 }
 

@@ -6,6 +6,12 @@
 
 package paige.navic.ui.screen.nowPlaying
 
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.runtime.mutableStateOf
 import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingInfoRow
 import paige.navic.ui.screen.nowPlaying.component.ArcadeControls
 import paige.navic.ui.screen.nowPlaying.component.ArcadeBlocksHeight
@@ -155,7 +161,10 @@ fun NowPlayingScreen() {
 			)
 		}
 	) { contentPadding ->
-		Box(Modifier.fillMaxSize()) {
+		var screen by remember { mutableStateOf<LayoutCoordinates?>(null) }
+		var controlsEnd by remember { mutableStateOf(Dp.Unspecified) }
+		val density = LocalDensity.current
+		Box(Modifier.fillMaxSize().onPlaced { screen = it }) {
 			if (arcadeBlocks != null) {
 				ArcadeStars(arcadeBlocks)
 			} else if (preferenceManager.nowPlayingBackgroundStyle
@@ -179,11 +188,11 @@ fun NowPlayingScreen() {
 					active = !playerState.isPaused && currentScreen !is Screen.Queue
 				)
 			}
-			// The lyrics panel leaves only a low strip free.
-			if (arcadeBlocks != null) ArcadeBlocks(
+			// The highest block is just below the controls, or below the panel with the lyrics.
+			val blocksHeight = if (isPlayerCurrent) controlsEnd else ArcadeBlocksHeight
+			if (arcadeBlocks != null && blocksHeight.isSpecified) ArcadeBlocks(
 				arcadeBlocks,
-				Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-					.then(if (isPlayerCurrent) Modifier.fillMaxHeight(.45f) else Modifier.height(ArcadeBlocksHeight))
+				Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(blocksHeight)
 			)
 			if (!isPlayerCurrent) return@Box
 			BoxWithConstraints(
@@ -210,7 +219,15 @@ fun NowPlayingScreen() {
 					else -> contentPadding
 				}
 				val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
-					if (isArcade) ArcadeControls(isLandscape, controlsModifier) {
+					if (isArcade) ArcadeControls(
+						isLandscape,
+						onPlaced = { controls ->
+							screen?.takeIf { it.isAttached }?.let {
+								controlsEnd = with(density) { (it.size.height - it.localBoundingBoxOf(controls).bottom).toDp() }.coerceAtLeast(0.dp)
+							}
+						},
+						modifier = controlsModifier
+					) {
 						NowPlayingInfoRow(
 							songIsStarred = songIsStarred,
 							onSetSongIsStarred = { viewModel.starSong(it) },

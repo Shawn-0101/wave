@@ -6,6 +6,9 @@
 
 package paige.navic.ui.screen.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import paige.navic.ui.component.sheet.UpdateButton
+import paige.navic.domain.manager.update.UpdateManager
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -95,6 +98,34 @@ fun SettingsAboutScreen() {
 				)
 			}
 
+			val updates = koinInject<UpdateManager>()
+			val updateState by updates.state.collectAsStateWithLifecycle()
+			SettingsGroup {
+				SegmentedListItem(
+					onClick = updates::check,
+					shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 2),
+					content = { Text(stringResource(R.string.title_updates)) },
+					supportingContent = {
+						Text(when (val state = updateState) {
+							is UpdateManager.State.Available -> stringResource(R.string.info_update, state.update.version)
+							is UpdateManager.State.Installing -> stringResource(R.string.info_updating)
+							UpdateManager.State.Checking -> stringResource(R.string.info_checking_updates)
+							UpdateManager.State.UpToDate -> stringResource(R.string.info_up_to_date, BuildConfig.VERSION_NAME)
+							UpdateManager.State.CheckFailed -> stringResource(R.string.info_check_failed)
+							UpdateManager.State.Unknown -> stringResource(R.string.info_tap_to_check)
+						})
+					}
+				)
+				SettingsToggleItem(
+					content = { Text(stringResource(R.string.option_check_for_updates)) },
+					supportingContent = { Text(stringResource(R.string.subtitle_check_for_updates)) },
+					checked = preferenceManager.checkForUpdates,
+					onCheckedChange = { preferenceManager.checkForUpdates = it },
+					shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 2)
+				)
+			}
+			if (updateState is UpdateManager.State.Available || updateState is UpdateManager.State.Installing) UpdateButton()
+
 			// TODO: make this less ass
 			if (BuildConfig.GIT_COMMIT_HASH != "unknown") {
 				val commitLink = "$REPOSITORY_URL/commit/${BuildConfig.GIT_COMMIT_HASH}"
@@ -160,18 +191,6 @@ fun SettingsAboutScreen() {
 						Text(stringResource(R.string.subtitle_app_icon_designer, "Shawn-0101"))
 					}
 				)
-			}
-
-			if (!BuildConfig.FDROID) {
-				SettingsGroup {
-					SettingsToggleItem(
-						content = { Text(stringResource(R.string.option_check_for_updates)) },
-						supportingContent = { Text(stringResource(R.string.subtitle_check_for_updates)) },
-						checked = preferenceManager.checkForUpdates,
-						onCheckedChange = { preferenceManager.checkForUpdates = it },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 1)
-					)
-				}
 			}
 		}
 	}

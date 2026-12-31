@@ -6,6 +6,7 @@
 
 package paige.navic.domain.manager.runtime
 
+import paige.navic.domain.manager.update.UpdateReceiver
 import android.os.SystemClock
 import android.app.Notification
 import android.app.NotificationChannel
@@ -115,7 +116,8 @@ class NotificationManager(
 		val currentChannels = listOf(
 			NotificationStringIds.CHANNEL_SYNC_ID,
 			NotificationStringIds.CHANNEL_MEDIA_SESSION_ID,
-			NotificationStringIds.CHANNEL_DOWNLOAD_ID
+			NotificationStringIds.CHANNEL_DOWNLOAD_ID,
+			UpdateReceiver.CHANNEL
 		)
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

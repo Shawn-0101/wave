@@ -6,6 +6,7 @@
 
 package paige.navic
 
+import paige.navic.domain.manager.update.UpdateManager
 import android.annotation.SuppressLint
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.ContentTransform
@@ -157,13 +158,19 @@ fun App() {
 
 	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
 	val loginState by koinInject<LoginManager>().loginState.collectAsStateWithLifecycle()
+	val updates = koinInject<UpdateManager>()
+	val savedPlace = remember { if (sessionState is SessionState.Unauthenticated) null else updates.takeSavedPlace() }
 	val backStack = rememberNavBackStack(
-		config, if (sessionState is SessionState.Unauthenticated) {
-			Screen.Login
-		} else {
-			Screen.Library()
+		config, *when {
+			sessionState is SessionState.Unauthenticated -> arrayOf(Screen.Login)
+			savedPlace != null && savedPlace.screens.isNotEmpty() -> savedPlace.screens.toTypedArray()
+			else -> arrayOf(Screen.Library())
 		}
 	)
+	val player = koinInject<MediaPlayer>()
+	LaunchedEffect(savedPlace) {
+		if (savedPlace?.wasPlaying == true) player.resumeAfterRestore()
+	}
 
 	// while the login screen runs the first sync it navigates itself on LoginEvent.Success
 	val loginBusy = loginState is LoginUiState.Loading || loginState is LoginUiState.Syncing
@@ -300,7 +307,7 @@ fun App() {
 						)
 					}
 				}
-				if (preferenceManager.checkForUpdates && !BuildConfig.FDROID) {
+				if (preferenceManager.checkForUpdates) {
 					ChangelogSheet()
 				}
 			}

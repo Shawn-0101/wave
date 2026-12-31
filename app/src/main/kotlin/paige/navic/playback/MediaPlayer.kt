@@ -107,6 +107,7 @@ class MediaPlayer(
 
 	/** Set once the user starts something, so the restored old session never overwrites it. */
 	private var userStartedPlayback = false
+	private var playWhenRestored = false
 
 	private var autoFillJob: Job? = null
 	private var progressJob: Job? = null
@@ -306,6 +307,11 @@ class MediaPlayer(
 			}
 		}
 		return future
+	}
+
+	/** Starts the saved song, as soon as it is loaded. */
+	fun resumeAfterRestore() = launch(Dispatchers.Main.immediate) {
+		if ((controller?.mediaItemCount ?: 0) > 0) resume() else playWhenRestored = true
 	}
 
 	private suspend fun restoreState() {
@@ -704,7 +710,8 @@ class MediaPlayer(
 
 		player.seekTo(index, position)
 		player.prepare()
-		if (!state.isPaused) {
+		if (!state.isPaused || playWhenRestored) {
+			playWhenRestored = false
 			player.play()
 		}
 	}

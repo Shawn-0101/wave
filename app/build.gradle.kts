@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+import com.android.build.api.variant.BuildConfigField
+
 plugins {
 	alias(libs.plugins.android.application)
 	alias(libs.plugins.compose.compiler)
@@ -25,7 +27,7 @@ kotlin {
 }
 
 val isTaskRelease =
-	gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+	gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) || it.contains("preview", ignoreCase = true) }
 
 android {
 	namespace = "paige.navic"
@@ -41,8 +43,8 @@ android {
 		applicationId = "paige.navic.wave"
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
-		versionCode = 63
-		versionName = "v1.0.0-beta03"
+		versionCode = providers.gradleProperty("waveVersionCode").map(String::toInt).orElse(63).get()
+		versionName = providers.gradleProperty("waveVersionName").orElse("v1.0.0-beta03").get()
 		multiDexEnabled = true
 
 		ndk {
@@ -75,6 +77,14 @@ android {
 			)
 		}
 
+		// The release build as a second app beside it, to test on a phone without a risk for the normal app.
+		create("preview") {
+			initWith(getByName("release"))
+			matchingFallbacks += "release"
+			applicationIdSuffix = ".test"
+			resValue("string", "app_name", "Wave Test")
+		}
+
 		debug {
 			applicationIdSuffix = ".debug"
 			resValue("string", "app_name", "Wave (Dev)")
@@ -101,6 +111,9 @@ android {
 		val commitAuthor = executeCommand("git", "log", "-1", "--pretty=%an")
 		val commitBranchName = executeCommand("git", "branch", "--show-current")
 
+		// -PupdateUrl points a build at a local list of releases, to test the updater
+		val updateUrl = providers.gradleProperty("updateUrl").orElse("https://api.github.com/repos/Shawn-0101/wave/releases").get()
+		buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
 		buildConfigField("String", "GIT_COMMIT_HASH", commitHash?.wrapString() ?: "\"unknown\"")
 		buildConfigField("String", "GIT_COMMIT_MESSAGE", commitMessage?.wrapString() ?: "\"unknown\"")
 		buildConfigField("String", "GIT_COMMIT_AUTHOR", commitAuthor?.wrapString() ?: "\"unknown\"")
@@ -151,14 +164,20 @@ android {
 	}
 }
 
+/** The updater looks for this name in the GitHub releases. */
+fun apkName(flavor: String?, buildType: String?) = when {
+	buildType == "preview" -> "Wave.test.apk"
+	flavor == "fdroid" -> "Wave.fdroid.apk"
+	else -> "Wave.apk"
+}
+
 androidComponents {
 	onVariants { variant ->
+		variant.buildConfigFields?.put(
+			"UPDATE_FILE", BuildConfigField("String", "\"${apkName(variant.flavorName, variant.buildType)}\"", null)
+		)
 		variant.outputs.forEach { output ->
-			output.outputFileName = if (variant.flavorName == "fdroid") {
-				"Wave.fdroid.apk"
-			} else {
-				"Wave.apk"
-			}
+			output.outputFileName = apkName(variant.flavorName, variant.buildType)
 		}
 	}
 	onVariants(selector().withBuildType("release")) {

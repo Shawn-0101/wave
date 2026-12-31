@@ -6,6 +6,7 @@
 
 package paige.navic.di
 
+import paige.navic.domain.manager.update.UpdateManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -52,6 +53,7 @@ val managerModule = module {
 	singleOf(::LoginManager)
 	singleOf(::NavidromeSession)
 	singleOf(::NotificationManager)
+	singleOf(::UpdateManager)
 	singleOf(::PermissionManager)
 	singleOf(::PreferenceManager)
 	singleOf(::ReachabilityFlow)

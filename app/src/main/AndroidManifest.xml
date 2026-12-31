@@ -12,6 +12,10 @@
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
+	<!-- needed to update the app from inside the app -->
+	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+	<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
 	<!-- needed for the equalizer feature, for some reason -->
 	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
@@ -124,6 +128,14 @@
 		</receiver>
 
 		<!-- needed for widgets to control playback -->
+		<receiver
+			android:name=".domain.manager.update.UpdateReceiver"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>
+
 		<receiver
 			android:name="androidx.media3.session.MediaButtonReceiver"
 			android:exported="true">
